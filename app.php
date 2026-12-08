@@ -134,6 +134,24 @@ function h(?string $value): string
     return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function studio_error_details(Throwable $error): string
+{
+    $details = [];
+    do {
+        $code = (string) $error->getCode();
+        $location = basename($error->getFile()) . ':' . $error->getLine();
+        $header = $error::class . ($code !== '' && $code !== '0' ? ' (código ' . $code . ')' : '') . ' · ' . $location;
+        $message = $error->getMessage();
+        if ($error instanceof PhotoProcessingException) {
+            $message .= "\n" . $error->diagnostic();
+        }
+        $details[] = $header . "\n" . $message;
+        $error = $error->getPrevious();
+    } while ($error !== null);
+
+    return implode("\n\nCausa anterior\n", $details);
+}
+
 function storage_path_is_within(string $path, string $root): bool
 {
     $path = rtrim(str_replace('\\', '/', $path), '/');

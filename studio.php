@@ -184,7 +184,7 @@ if ($authenticated) {
             } catch (Throwable $exception) {
                 http_response_code(500);
                 error_log('Maison Lapin studio save failed: ' . $exception::class . ' ' . $exception->getCode());
-                $errors[] = 'No se pudo guardar la fotografía. Vuelve a intentarlo.';
+                $errors[] = "No se pudo guardar la fotografía.\n" . studio_error_details($exception);
             }
         }
 
@@ -212,7 +212,9 @@ if ($authenticated) {
     } catch (Throwable $exception) {
         http_response_code(503);
         error_log('Maison Lapin studio unavailable: ' . $exception::class . ' ' . $exception->getCode());
-        $errors[] = 'El archivo no está disponible. Revisa que MySQL esté activo y vuelve a cargar la página.';
+        $errors[] = $action === 'save'
+            ? "No se pudo acceder al archivo para guardar la fotografía.\n" . studio_error_details($exception)
+            : 'El archivo no está disponible. Revisa que MySQL esté activo y vuelve a cargar la página.';
     }
 }
 
@@ -292,7 +294,7 @@ $formFeatured = (bool) ($values['featured'] ?? false);
                         <p class="studio-notice studio-success" role="status"><?= h($flash) ?></p>
                     <?php endif; ?>
                     <?php foreach ($errors as $error): ?>
-                        <p class="studio-notice studio-error" role="alert"><?= h($error) ?></p>
+                        <p class="studio-notice studio-error studio-diagnostic" role="alert"><?= h($error) ?></p>
                     <?php endforeach; ?>
 
                     <form action="studio.php<?= $isEditing ? '?edit=' . (int) $selected['id'] : '' ?>#editor" method="post"
@@ -414,7 +416,7 @@ $formFeatured = (bool) ($values['featured'] ?? false);
             </div>
         <?php else: ?>
             <?php foreach ($errors as $error): ?>
-                <p class="studio-notice studio-error" role="alert"><?= h($error) ?></p>
+                <p class="studio-notice studio-error studio-diagnostic" role="alert"><?= h($error) ?></p>
             <?php endforeach; ?>
         <?php endif; ?>
     <?php endif; ?>

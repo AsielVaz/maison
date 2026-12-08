@@ -158,13 +158,14 @@ try {
                             } catch (InvalidArgumentException $exception) {
                                 $failed[] = $file['name'] . ': ' . $exception->getMessage();
                             } catch (Throwable $exception) {
-                                error_log('Maison Lapin delivery upload: ' . $exception::class);
-                                $failed[] = $file['name'] . ': No se pudo guardar el archivo. Intenta subirlo de nuevo.';
+                                error_log('Maison Lapin delivery upload: ' . $exception::class . ' ' . $exception->getCode());
+                                $failed[] = $file['name'] . ": No se pudo guardar el archivo.\n" . studio_error_details($exception);
                             }
                         }
                         $_SESSION['clients_flash'] = [
                             'success' => $added === 1 ? 'Se subió 1 fotografía.' : ($added > 1 ? "Se subieron {$added} fotografías." : ''),
                             'errors' => $failed,
+                            'section' => 'fotografias',
                         ];
                         clients_redirect('clientes.php?galeria=' . $galleryId . '#fotografias');
 
@@ -238,13 +239,19 @@ try {
         )->fetchAll();
     }
 } catch (Throwable $exception) {
-    error_log('Maison Lapin delivery administration: ' . $exception::class);
+    error_log('Maison Lapin delivery administration: ' . $exception::class . ' ' . $exception->getCode());
     http_response_code(503);
     $ready = false;
-    $errors[] = 'Las entregas no están disponibles. Verifica que MySQL esté en ejecución y que se haya preparado el Estudio.';
+    $isUpload = $method === 'POST' && clients_text($_POST, 'action') === 'upload' && hash_equals($token, clients_text($_POST, 'csrf'));
+    $errors[] = $isUpload
+        ? "No se pudo acceder a la galería para guardar las fotografías.\n" . studio_error_details($exception)
+        : 'Las entregas no están disponibles. Verifica que MySQL esté en ejecución y que se haya preparado el Estudio.';
 }
 
-$errors = array_merge($errors, $flash['errors'] ?? []);
+$photoFlash = $ready && $gallery !== null && ($flash['section'] ?? '') === 'fotografias' ? $flash : [];
+if ($photoFlash === []) {
+    $errors = array_merge($errors, $flash['errors'] ?? []);
+}
 $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
 ?>
 <!doctype html>
@@ -297,15 +304,15 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
         <?php endif; ?>
     </div>
 
-    <?php if (($flash['success'] ?? '') !== '' && ($flash['section'] ?? '') !== 'videos'): ?>
+    <?php if (($flash['success'] ?? '') !== '' && ($flash['section'] ?? '') !== 'videos' && $photoFlash === []): ?>
         <p class="studio-notice studio-success" role="status"><?= h($flash['success']) ?></p>
     <?php endif; ?>
     <?php if ($errors !== []): ?>
         <div class="studio-notice studio-error" role="alert">
             <?php if (count($errors) === 1): ?>
-                <?= h($errors[0]) ?>
+                <span class="studio-diagnostic"><?= h($errors[0]) ?></span>
             <?php else: ?>
-                <ul><?php foreach ($errors as $error): ?><li><?= h($error) ?></li><?php endforeach; ?></ul>
+                <ul><?php foreach ($errors as $error): ?><li class="studio-diagnostic"><?= h($error) ?></li><?php endforeach; ?></ul>
             <?php endif; ?>
         </div>
     <?php endif; ?>
@@ -349,6 +356,14 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                         <h2 id="delivery-photos-title">Fotografías</h2>
                         <span class="studio-count"><?= count($photos) === 1 ? '1 fotografía' : count($photos) . ' fotografías' ?></span>
                     </div>
+                    <?php if (($photoFlash['success'] ?? '') !== ''): ?>
+                        <p class="studio-notice studio-success" role="status"><?= h($photoFlash['success']) ?></p>
+                    <?php endif; ?>
+                    <?php if (($photoFlash['errors'] ?? []) !== []): ?>
+                        <div class="studio-notice studio-error" role="alert">
+                            <ul><?php foreach ($photoFlash['errors'] as $error): ?><li class="studio-diagnostic"><?= h($error) ?></li><?php endforeach; ?></ul>
+                        </div>
+                    <?php endif; ?>
                     <form class="clients-form clients-upload" action="clientes.php?galeria=<?= $galleryId ?>#fotografias" method="post"
                           enctype="multipart/form-data" data-delivery-upload data-limit="<?= $batchLimit ?>">
                         <input type="hidden" name="csrf" value="<?= h($token) ?>">

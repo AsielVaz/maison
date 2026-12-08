@@ -8,6 +8,29 @@ const PHOTO_MAX_PIXELS = 100_000_000;
 const PHOTO_MAX_EDGE = 65_535;
 const PHOTO_PROFILE_LIMIT = 2 * 1024 * 1024;
 
+final class PhotoProcessingException extends RuntimeException
+{
+    public function __construct(
+        string $message,
+        private readonly string $operation,
+        private readonly string $path,
+        private readonly ?string $warning
+    ) {
+        parent::__construct($message);
+    }
+
+    public static function fromLastWarning(string $message, string $operation, string $path): self
+    {
+        return new self($message, $operation, $path, error_get_last()['message'] ?? null);
+    }
+
+    public function diagnostic(): string
+    {
+        $operation = $this->operation . '(' . $this->path . ')';
+        return $this->warning === null ? $operation : $operation . "\n" . $this->warning;
+    }
+}
+
 /** Store the untouched upload and prepare the two sizes used by the portfolio. */
 function store_photo(array $upload): array
 {
@@ -69,21 +92,30 @@ function store_photo(array $upload): array
     $originalName = mb_substr($name !== '' ? $name : 'fotografía', 0, 255, 'UTF-8');
 
     $base = storage_dir();
-    if (!is_dir($base) && !@mkdir($base, 0700, true) && !is_dir($base)) {
-        throw new RuntimeException('No se pudo crear el directorio privado de fotografías.');
+    if (!is_dir($base)) {
+        error_clear_last();
+        if (!@mkdir($base, 0700, true)) {
+            $warning = error_get_last()['message'] ?? null;
+            if (!is_dir($base)) {
+                throw new PhotoProcessingException('No se pudo crear el directorio privado de fotografías.', 'mkdir', $base, $warning);
+            }
+        }
     }
     $filename = bin2hex(random_bytes(16));
     $folder = $base . DIRECTORY_SEPARATOR . $filename;
+    error_clear_last();
     if (!@mkdir($folder, 0700)) {
-        throw new RuntimeException('No se pudo reservar un espacio privado para la fotografía.');
+        throw PhotoProcessingException::fromLastWarning('No se pudo reservar un espacio privado para la fotografía.', 'mkdir', $folder);
     }
 
     $extension = function_exists('imagewebp') ? 'webp' : ($type === IMAGETYPE_JPEG ? 'jpg' : 'png');
     try {
         $web = write_photo_size($source, $orientation, 2560, 92, $extension, $folder . '/web.' . $extension, $metadata['profile']);
         $thumb = write_photo_size($source, $orientation, 900, 87, $extension, $folder . '/thumb.' . $extension, $metadata['profile']);
-        if (!@move_uploaded_file($path, $folder . '/original')) {
-            throw new RuntimeException('No se pudo conservar el archivo original.');
+        $original = $folder . '/original';
+        error_clear_last();
+        if (!@move_uploaded_file($path, $original)) {
+            throw PhotoProcessingException::fromLastWarning('No se pudo conservar el archivo original.', 'move_uploaded_file', $original);
         }
     } catch (Throwable $error) {
         discard_photo($filename);
@@ -154,35 +186,47 @@ function write_photo_size(
     $ratio = min(1, $maxEdge / max($width, $height));
     $targetWidth = max(1, (int) round($width * $ratio));
     $targetHeight = max(1, (int) round($height * $ratio));
-    $frame = imagecreatetruecolor($targetWidth, $targetHeight);
+    error_clear_last();
+    $frame = @imagecreatetruecolor($targetWidth, $targetHeight);
     if ($frame === false) {
-        throw new RuntimeException('No se pudo preparar la versión optimizada.');
+        throw PhotoProcessingException::fromLastWarning('No se pudo preparar la versión optimizada.', 'imagecreatetruecolor', $path);
     }
 
     imagealphablending($frame, false);
     imagesavealpha($frame, true);
-    if (!imagecopyresampled($frame, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height)) {
-        throw new RuntimeException('No se pudo redimensionar la fotografía.');
+    error_clear_last();
+    if (!@imagecopyresampled($frame, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height)) {
+        throw PhotoProcessingException::fromLastWarning('No se pudo redimensionar la fotografía.', 'imagecopyresampled', $path);
     }
 
     $frame = orient_photo_image($frame, $orientation);
+    error_clear_last();
     $written = match ($extension) {
         'jpg' => @imagejpeg($frame, $path, min(100, $quality + 2)),
         'png' => @imagepng($frame, $path, 6),
         default => @imagewebp($frame, $path, $quality),
     };
+    // GD can return true even when it could not write a valid file.
+    $encodingWarning = error_get_last()['message'] ?? null;
+    error_clear_last();
     $info = $written ? @getimagesize($path) : false;
     if ($info === false || $info[0] !== imagesx($frame) || $info[1] !== imagesy($frame)) {
-        throw new RuntimeException('El codificador no generó una imagen válida.');
+        throw new PhotoProcessingException(
+            'El codificador no generó una imagen válida.',
+            'Codificar y validar la versión ' . strtoupper($extension),
+            $path,
+            $encodingWarning ?? (error_get_last()['message'] ?? null)
+        );
     }
 
     if ($extension === 'webp' && $profile !== null) {
         add_webp_color_profile($path, $profile, $info[0], $info[1]);
     }
     clearstatcache(true, $path);
-    $bytes = filesize($path);
+    error_clear_last();
+    $bytes = @filesize($path);
     if ($bytes === false || $bytes < 1) {
-        throw new RuntimeException('No se pudo guardar la imagen optimizada.');
+        throw PhotoProcessingException::fromLastWarning('No se pudo guardar la imagen optimizada.', 'filesize', $path);
     }
     return ['width' => $info[0], 'height' => $info[1], 'bytes' => $bytes];
 }
@@ -216,9 +260,10 @@ function orient_photo_image(GdImage $frame, int $orientation): GdImage
 /** Read only the metadata useful for display. GPS and other EXIF data stay with the original. */
 function photo_source_metadata(string $path, int $type, int $bytes): array
 {
+    error_clear_last();
     $stream = @fopen($path, 'rb');
     if ($stream === false) {
-        throw new RuntimeException('No se pudo leer el archivo temporal.');
+        throw PhotoProcessingException::fromLastWarning('No se pudo leer el archivo temporal.', 'fopen', $path);
     }
     try {
         [$exif, $profile] = match ($type) {
@@ -377,9 +422,10 @@ function valid_photo_color_profile(?string $profile): bool
 /** GD drops source profiles. Attach an RGB ICC profile without re-encoding WebP pixels. */
 function add_webp_color_profile(string $path, string $profile, int $width, int $height): void
 {
+    error_clear_last();
     $file = @file_get_contents($path);
     if ($file === false || substr($file, 0, 4) !== 'RIFF' || substr($file, 8, 4) !== 'WEBP') {
-        throw new RuntimeException('No se pudo leer la versión WebP.');
+        throw PhotoProcessingException::fromLastWarning('No se pudo leer la versión WebP.', 'file_get_contents', $path);
     }
     $chunks = substr($file, 12);
     if (str_starts_with($chunks, 'VP8X')) {
@@ -397,7 +443,8 @@ function add_webp_color_profile(string $path, string $profile, int $width, int $
     }
     $body = 'WEBP' . $extended . $iccChunk . $chunks;
     $content = 'RIFF' . pack('V', strlen($body)) . $body;
+    error_clear_last();
     if (@file_put_contents($path, $content, LOCK_EX) !== strlen($content)) {
-        throw new RuntimeException('No se pudo conservar el perfil de color.');
+        throw PhotoProcessingException::fromLastWarning('No se pudo conservar el perfil de color.', 'file_put_contents', $path);
     }
 }

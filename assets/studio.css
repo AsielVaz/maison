@@ -148,6 +148,7 @@
 
 .studio-login .studio-notice { max-width: none; margin-top: 1.15rem; }
 .studio-error { border-inline-start-color: #ffc2b5; color: #ffc2b5; }
+.studio-diagnostic { white-space: pre-wrap; overflow-wrap: anywhere; }
 .studio-success { border-inline-start-color: #c4d9a9; color: #c4d9a9; }
 
 .studio-desk {
