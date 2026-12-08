@@ -148,7 +148,7 @@ if (supportsViewer && portfolio) {
     function show(index) {
         current = (index + works.length) % works.length;
         const work = works[current];
-        const { alt, category, date, location, width, height } = work.dataset;
+        const { alt, category, date, location, camera, width, height } = work.dataset;
         const takenOn = date ? new Date(date + "T00:00:00Z") : null;
         const dateText = takenOn && !Number.isNaN(takenOn.getTime()) ? dateFormat.format(takenOn) : "";
         const ratio = Number(width) / Number(height);
@@ -162,7 +162,7 @@ if (supportsViewer && portfolio) {
         categoryLabel.textContent = category;
         categoryLabel.hidden = !category;
         title.textContent = work.dataset.title;
-        meta.textContent = [location, dateText].filter(Boolean).join(" · ");
+        meta.textContent = [location, dateText, camera].filter(Boolean).join(" · ");
         meta.hidden = !meta.textContent;
         description.textContent = work.dataset.description;
         description.hidden = !description.textContent;

@@ -13,6 +13,7 @@ if (!isset($selection, $collectionCount)) {
                aria-labelledby="<?= h($captionId) ?>-titulo <?= h($captionId) ?>-datos"
                data-title="<?= h($photo['title']) ?>" data-alt="<?= h($photo['alt_text']) ?>"
                data-category="<?= h($photo['category']) ?>" data-location="<?= h($photo['location']) ?>"
+               data-camera="<?= h($photo['camera']) ?>"
                data-width="<?= (int) $photo['web_width'] ?>" data-height="<?= (int) $photo['web_height'] ?>"
                data-date="<?= h($photo['taken_on']) ?>" data-description="<?= h($photo['description']) ?>"
                data-story="<?= h(portfolio_story_url($photo)) ?>">

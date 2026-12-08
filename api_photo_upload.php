@@ -140,8 +140,13 @@ function photo_api_save(PDO $database, int $tokenId, ?string $requestKey, string
         }
 
         if ($requestKey !== null) {
+            $fingerprintFields = $fields;
+            // An empty optional camera field must match receipts created before it was added.
+            if ($destination === 'portfolio' && ($fingerprintFields['camera'] ?? '') === '') {
+                unset($fingerprintFields['camera']);
+            }
             $fingerprint = hash('sha256', json_encode(
-                [$destination, $fields, mb_scrub($upload['name'], 'UTF-8'), $digest],
+                [$destination, $fingerprintFields, mb_scrub($upload['name'], 'UTF-8'), $digest],
                 JSON_THROW_ON_ERROR
             ));
             $reserve = $database->prepare(

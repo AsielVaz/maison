@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/app.php';
 require_once __DIR__ . '/pagination.php';
 
-const PORTFOLIO_READ_FIELDS = 'id, title, category, location, taken_on, description, alt_text, featured,
+const PORTFOLIO_READ_FIELDS = 'id, title, category, location, camera, taken_on, description, alt_text, featured,
     web_width, web_height, thumb_width, thumb_height';
 const PORTFOLIO_CATEGORY_LABEL_SQL = "COALESCE(NULLIF(CAST(category AS BINARY), ''), 'Sin categoría')";
 
@@ -201,7 +201,7 @@ function portfolio_samples(): array
         $photos[] = [
             'id' => null, 'key' => $key, 'demo' => true, 'featured' => $asset === 'hero',
             'title' => $title, 'category' => $category, 'alt_text' => $alt, 'description' => $description,
-            'location' => '', 'taken_on' => null, 'web' => $web, 'thumb' => $thumb,
+            'location' => '', 'camera' => '', 'taken_on' => null, 'web' => $web, 'thumb' => $thumb,
             'web_width' => $webSize[0], 'web_height' => $webSize[1],
             'thumb_width' => $thumbSize[0], 'thumb_height' => $thumbSize[1],
         ];

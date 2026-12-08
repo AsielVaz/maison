@@ -29,6 +29,7 @@ if (!empty($photo['taken_on'])) {
         $captureLabel = $captureDate->format('j') . ' de ' . $months[(int) $captureDate->format('n') - 1] . ' de ' . $captureDate->format('Y');
     }
 }
+$hasCaptureData = $photo !== null && ($photo['location'] !== '' || $photo['camera'] !== '' || $captureLabel !== '');
 ?>
 <!doctype html>
 <html lang="es-MX">
@@ -92,7 +93,7 @@ if (!empty($photo['taken_on'])) {
                          width="<?= (int) $photo['web_width'] ?>" height="<?= (int) $photo['web_height'] ?>" fetchpriority="high">
                 </figure>
 
-                <?php if ($notes !== '' || $photo['demo'] || $photo['location'] !== '' || $captureLabel !== ''): ?>
+                <?php if ($notes !== '' || $photo['demo'] || $hasCaptureData): ?>
                     <section class="project-notes" aria-labelledby="project-notes-title">
                         <div class="project-frame project-notes-inner">
                             <div>
@@ -100,13 +101,16 @@ if (!empty($photo['taken_on'])) {
                             </div>
                             <div class="project-notes-copy">
                                 <?php if ($notes !== ''): ?><p class="project-description"><?= h($notes) ?></p><?php endif; ?>
-                                <?php if ($photo['location'] !== '' || $captureLabel !== ''): ?>
+                                <?php if ($hasCaptureData): ?>
                                     <dl class="project-data">
                                         <?php if ($photo['location'] !== ''): ?>
                                             <div><dt>Ubicación</dt><dd><?= h($photo['location']) ?></dd></div>
                                         <?php endif; ?>
                                         <?php if ($captureLabel !== ''): ?>
                                             <div><dt>Fecha</dt><dd><time datetime="<?= h($photo['taken_on']) ?>"><?= h($captureLabel) ?></time></dd></div>
+                                        <?php endif; ?>
+                                        <?php if ($photo['camera'] !== ''): ?>
+                                            <div><dt>Cámara</dt><dd><?= h($photo['camera']) ?></dd></div>
                                         <?php endif; ?>
                                     </dl>
                                 <?php endif; ?>

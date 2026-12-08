@@ -388,6 +388,10 @@ $formFeatured = (bool) ($values['featured'] ?? false);
                                 <input id="studio-date" type="date" name="taken_on" min="1000-01-01" max="9999-12-31" value="<?= h($values['taken_on'] ?? '') ?>">
                             </div>
                             <div class="studio-field">
+                                <label for="studio-camera">Cámara (opcional)</label>
+                                <input id="studio-camera" name="camera" maxlength="180" value="<?= h($values['camera'] ?? '') ?>">
+                            </div>
+                            <div class="studio-field studio-span">
                                 <label for="studio-alt">Texto alternativo</label>
                                 <input id="studio-alt" name="alt_text" maxlength="300" value="<?= h($values['alt_text'] ?? '') ?>" placeholder="Describe lo que se ve en la imagen">
                             </div>

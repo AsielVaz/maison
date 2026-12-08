@@ -42,6 +42,7 @@ Mantén la clave y los códigos de galerías fuera del chat, los archivos versio
 | `destination` | `portfolio` | `private` |
 | `title` | Obligatorio | — |
 | `category`, `location`, `description`, `alt_text` | Opcionales | — |
+| `camera` | Marca y modelo de la cámara, opcional. Hasta 180 caracteres | — |
 | `taken_on` | Fecha opcional en formato `YYYY-MM-DD` | — |
 | `published` | `0` para guardar un borrador, valor predeterminado. `1` para publicar | — |
 | `featured` | `0` por defecto. `1` elige la foto como portada y requiere `published=1` | — |
@@ -75,6 +76,7 @@ $argumentos = @(
     '--form-string', 'destination=portfolio'
     '--form-string', 'title=Luz sobre el cauce'
     '--form-string', 'category=Paisaje'
+    '--form-string', 'camera=Canon EOS R6 Mark II'
     '--form-string', 'description=El río al final de la tarde.'
     '--form-string', 'alt_text=Reflejos de luz en un río entre rocas.'
     '--form-string', 'published=0'
@@ -185,8 +187,10 @@ Endpoint para ambos destinos: https://maisonlapin.art/api/v1/fotos.php
    indicada arriba sin parámetros de autenticación.
    Confirma que el destino coincide con mi encargo y envía destination.
    Para portfolio, incluye title y, cuando correspondan, category, location,
-   description, alt_text y taken_on (YYYY-MM-DD). Redacta el texto alternativo
-   describiendo lo que se ve. Completa el lugar y la fecha con datos confirmados.
+   camera, description, alt_text y taken_on (YYYY-MM-DD). Redacta el texto
+   alternativo describiendo lo que se ve. Completa el lugar, la fecha y la cámara
+   con datos confirmados. En camera escribe la marca y el modelo en hasta 180
+   caracteres. Si no tienes el dato, omite camera.
    Envía published=0 por defecto. Usa published=1 solo con mi autorización
    explícita. Usa featured=1 solo si también autoricé cambiar la portada y la
    publicación. Para private, envía destination=private, photo y gallery_code,
