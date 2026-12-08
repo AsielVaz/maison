@@ -255,16 +255,32 @@ main:focus { outline: none; }
 .delivery-photo-tools a:hover { text-decoration-thickness: .14em; }
 .delivery-grid {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
-    column-gap: clamp(.4rem, 1.25vw, 1.45rem);
-    row-gap: clamp(1.65rem, 5.5vw, 5.5rem);
+    gap: clamp(1.25rem, 3.5vw, 3.6rem) clamp(.65rem, 1.5vw, 1.5rem);
 }
-.delivery-photo { grid-column: span 7; min-inline-size: 0; }
-.delivery-photo:nth-child(4n+2), .delivery-photo:nth-child(4n+3) { grid-column: span 5; margin-block-start: clamp(.7rem, 3vw, 2.75rem); }
-.delivery-photo:only-child { grid-column: span 9; }
-.delivery-photo-open { display: block; position: relative; overflow: clip; background: #e5dfd4; }
-.delivery-photo img { inline-size: 100%; block-size: auto; }
+.delivery-photo { min-inline-size: 0; }
+.delivery-photo-open {
+    display: block;
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: clip;
+    background: #e5dfd4;
+}
+.delivery-photo-open img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+}
+.delivery-photo-open .photo-backdrop {
+    object-fit: cover;
+    filter: blur(12px) saturate(.8);
+    transform: scale(1.35);
+    opacity: .72;
+    pointer-events: none;
+}
 .delivery-photo-mark {
     position: absolute;
     inset: auto .55rem .55rem auto;
@@ -459,8 +475,6 @@ main:focus { outline: none; }
     .delivery-intro-actions { justify-items: start; }
     .delivery-zip-note { text-align: start; }
     .delivery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .delivery-grid .delivery-photo { grid-column: span 1; margin-block-start: 0; }
-    .delivery-photo:only-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 510px) {
@@ -476,8 +490,6 @@ main:focus { outline: none; }
 
 @media (prefers-reduced-motion: no-preference) {
     .delivery-entry-copy, .delivery-viewer[open] { animation: delivery-enter .23s ease-out both; }
-    .delivery-photo img { transition: scale .3s ease-out; }
-    .delivery-photo-open:hover img { scale: 1.025; }
     .delivery-viewer.has-photo .delivery-viewer-image { transition: opacity .16s ease-out; }
 }
 @keyframes delivery-enter {

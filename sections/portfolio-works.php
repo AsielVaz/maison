@@ -17,6 +17,9 @@ if (!isset($selection, $collectionCount)) {
                data-date="<?= h($photo['taken_on']) ?>" data-description="<?= h($photo['description']) ?>"
                data-story="<?= h(portfolio_story_url($photo)) ?>">
                 <span class="work-image" style="--art-ratio: <?= max(1, (int) $photo['web_width']) ?> / <?= max(1, (int) $photo['web_height']) ?>">
+                    <?php if ($showWorkBackdrop ?? false): ?>
+                        <img class="photo-backdrop" src="<?= h($photo['thumb']) ?>" alt="" loading="lazy" decoding="async">
+                    <?php endif; ?>
                     <img src="<?= h($photo['thumb']) ?>" width="<?= (int) $photo['thumb_width'] ?>"
                          height="<?= (int) $photo['thumb_height'] ?>" alt="<?= h($photo['alt_text']) ?>"
                          loading="lazy" decoding="async">

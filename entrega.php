@@ -191,6 +191,7 @@ $pageTitle .= ' — Maison Lapin';
                             <?php foreach ($photos as $index => $photo): ?>
                                 <?php
                                 $media = 'entrega-archivo.php?id=' . (int) $photo['id'] . '&size=';
+                                $thumbnailLoading = $index === 0 ? 'eager' : 'lazy';
                                 $filename = $photo['original_name'];
                                 $title = 'Fotografía ' . ($photoOffset + $index + 1);
                                 ?>
@@ -198,8 +199,10 @@ $pageTitle .= ' — Maison Lapin';
                                     <a class="delivery-photo-open" href="<?= h($media . 'web') ?>" aria-label="<?= h('Ver ' . $title) ?>"
                                        data-title="<?= h($title) ?>" data-filename="<?= h($filename) ?>" data-download="<?= h($media . 'original') ?>"
                                        data-width="<?= (int) $photo['web_width'] ?>" data-height="<?= (int) $photo['web_height'] ?>">
+                                        <img class="photo-backdrop" src="<?= h($media . 'thumb') ?>" alt=""
+                                             loading="<?= $thumbnailLoading ?>" decoding="async">
                                         <img src="<?= h($media . 'thumb') ?>" width="<?= (int) $photo['thumb_width'] ?>"
-                                             height="<?= (int) $photo['thumb_height'] ?>" loading="<?= $index === 0 ? 'eager' : 'lazy' ?>" decoding="async" alt="">
+                                             height="<?= (int) $photo['thumb_height'] ?>" loading="<?= $thumbnailLoading ?>" decoding="async" alt="">
                                         <span class="delivery-photo-mark" aria-hidden="true">+</span>
                                     </a>
                                     <figcaption class="delivery-photo-caption">

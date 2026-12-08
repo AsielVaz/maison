@@ -119,7 +119,14 @@
 .gallery-page .works .work:nth-child(n) { grid-column: auto; margin: 0; }
 .gallery-page .work-link { display: flex; flex-direction: column; block-size: 100%; }
 .gallery-page .work-image { flex: none; aspect-ratio: 4 / 3; background: #191a16; }
-.gallery-page .work-image img { object-position: center; }
+.gallery-page .work-image img { position: absolute; inset: 0; }
+.gallery-page .work-image .photo-backdrop {
+    object-fit: cover;
+    filter: blur(12px) saturate(.8);
+    transform: scale(1.35);
+    opacity: .65;
+    pointer-events: none;
+}
 .gallery-page .work-link:hover img { scale: 1; }
 .gallery-page .work-expand { inset: auto .3rem .3rem auto; inline-size: 2rem; block-size: 2rem; }
 .gallery-page .work-caption { display: grid; flex: 1; align-content: start; gap: .35rem; padding-block: .65rem .75rem; }
