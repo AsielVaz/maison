@@ -130,6 +130,9 @@ if (supportsViewer && portfolio) {
     const fullscreen = viewer.querySelector(".viewer-fullscreen");
     const sizeLabel = fullscreen.querySelector(".viewer-size-label");
     const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "UTC" });
+    const galleryMotion = document.body.classList.contains("gallery-page") && typeof image.animate === "function"
+        ? window.matchMedia("(prefers-reduced-motion: no-preference)") : null;
+    let imageEntrance;
     let works = [];
     let current = 0;
     let opener;
@@ -141,8 +144,15 @@ if (supportsViewer && portfolio) {
     }
 
     function revealPhoto() {
+        if (!image.complete || !image.naturalWidth || viewer.classList.contains("is-photo-ready")) return;
         setStatus("");
         viewer.classList.add("is-photo-ready");
+        if (galleryMotion?.matches) {
+            imageEntrance = image.animate([
+                { opacity: .35, transform: "scale(.988)" },
+                { opacity: 1, transform: "none" }
+            ], { duration: 240, easing: "ease-out" });
+        }
     }
 
     function show(index) {
@@ -153,6 +163,7 @@ if (supportsViewer && portfolio) {
         const dateText = takenOn && !Number.isNaN(takenOn.getTime()) ? dateFormat.format(takenOn) : "";
         const ratio = Number(width) / Number(height);
         viewer.style.setProperty("--photo-ratio", Number.isFinite(ratio) && ratio > 0 ? ratio : 1.5);
+        imageEntrance?.cancel();
         viewer.classList.remove("is-photo-ready");
         image.alt = alt;
         setStatus("Cargando fotografía…");
@@ -243,6 +254,7 @@ if (supportsViewer && portfolio) {
     });
     viewer.addEventListener("close", () => {
         if (document.fullscreenElement === viewer) document.exitFullscreen().catch(() => {});
+        imageEntrance?.cancel();
         viewer.classList.remove("is-expanded", "is-photo-ready");
         syncFullscreen();
         image.removeAttribute("src");
