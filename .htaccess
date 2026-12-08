@@ -1,7 +1,7 @@
 DirectoryIndex index.php
 Options -Indexes -MultiViews
 
-<FilesMatch "^(?:\.|app\.php$|config\.local\.php$|delivery(?:_zip)?\.php$|image_pipeline\.php$|photo_catalog_write\.php$|api(?:-token|_tokens|_photo_upload)\.php$|setup\.php$|(?:README|API-MAISON-LAPIN)\.md$)">
+<FilesMatch "^(?:\.|app\.php$|config\.local\.php$|database_schema\.php$|delivery(?:_zip)?\.php$|image_pipeline\.php$|photo_catalog_write\.php$|api(?:-token|_tokens|_photo_upload)\.php$|(?:README|API-MAISON-LAPIN)\.md$)">
     Require all denied
 </FilesMatch>
 

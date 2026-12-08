@@ -10,17 +10,13 @@ Casa de fotografía de autor, bodas, retratos, editoriales y narrativa cinematog
 
 1. Inicia Apache y MySQL en Laragon.
 2. En una instalación nueva, copia `.env.example` como `.env` en la raíz del proyecto. Configura las credenciales de MySQL, `MAISON_STORAGE_DIR`, `MAISON_BASE_URL` y `MAISON_CONTACT_EMAIL`. Apache bloquea el acceso web a estos archivos y Git excluye el `.env` real.
-3. Ejecuta `setup.php` solo desde la consola. Prepara las tablas e inicializa el acceso al Estudio. Puedes dejar `MAISON_STORAGE_DIR` vacía para usar la ubicación privada predeterminada, o configurarla con una ruta absoluta fuera de la raíz pública. Su carpeta contenedora debe existir y ser accesible para PHP.
+3. Define `MAISON_STUDIO_PASSWORD` en `.env` y abre el sitio. Maison Lapin crea las tablas que falten al conectarse por primera vez. La base debe existir y, si aún está vacía, el usuario de MySQL necesita permiso para crear tablas. Entra en `studio.php` con la contraseña que configuraste. Los cambios de contraseña se aplican al siguiente inicio de sesión.
 
-```powershell
-& 'C:/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe' setup.php
-```
-
-En la instalación local, la carpeta privada es `C:/laragon/data/maison-photos`. Puedes definir la contraseña del Estudio con `MAISON_STUDIO_PASSWORD` en `.env`. Si ya existe un acceso, aplica el valor nuevo con `php setup.php --rotate-password`. Deja la variable vacía para que el instalador genere una contraseña y la muestre una sola vez. La opción `--password-stdin` toma la contraseña de la entrada estándar.
+Puedes dejar `MAISON_STORAGE_DIR` vacía para usar la ubicación privada predeterminada o configurarla con una ruta absoluta fuera de la raíz pública. Su carpeta contenedora debe existir y ser accesible para PHP. En la instalación local, la carpeta privada es `C:/laragon/data/maison-photos`.
 
 En un hosting con la web en `/home/mi-cuenta/public_html`, el valor vacío usa `/home/mi-cuenta/maison-photos` en una instalación nueva. Si ya tienes fotos o entregas, conserva la ruta del archivo privado existente y usa el nombre real de tu cuenta del servidor.
 
-PHP carga las variables del proceso, después `.env`, después `config.local.php` si está presente y finalmente los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. El Estudio verifica la contraseña con el hash que guarda `setup.php` en la carpeta privada. Los campos comentados de token y código en la plantilla sirven de referencia para el entorno del agente que hará la carga.
+PHP da prioridad a las variables del proceso, después a `.env`, a `config.local.php` si está presente y finalmente a los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. El Estudio acepta contraseñas de 12 a 72 bytes en `MAISON_STUDIO_PASSWORD`. Las instalaciones anteriores conservan acceso con su hash privado si la variable está vacía. Los campos comentados de token y código en la plantilla sirven de referencia para el entorno del agente que hará la carga.
 
 ## Fotografías
 
@@ -32,7 +28,7 @@ Puedes guardar borradores, publicarlos y elegir cuál ocupará la portada. Las m
 
 ## API de carga
 
-La URL base de producción es `https://maisonlapin.art/`. `POST https://maisonlapin.art/api/v1/fotos.php` recibe fotografías para el portafolio o para una entrega privada cuando el sitio está publicado en la raíz del dominio. Ejecuta `setup.php` en esa instalación para preparar las tablas y usa `api-token.php` desde la consola para crear y revocar accesos de escritura. La [guía de la API y el prompt para Codex o Claude](API-MAISON-LAPIN.md) incluyen los campos, ejemplos de carga y recuperación de reintentos.
+La URL base de producción es `https://maisonlapin.art/`. `POST https://maisonlapin.art/api/v1/fotos.php` recibe fotografías para el portafolio o para una entrega privada cuando el sitio está publicado en la raíz del dominio. Usa `api-token.php` desde la consola para crear y revocar accesos de escritura. La [guía de la API y el prompt para Codex o Claude](API-MAISON-LAPIN.md) incluyen los campos, ejemplos de carga y recuperación de reintentos.
 
 ## Reservaciones y fichas de obra
 
@@ -48,7 +44,7 @@ Comparte la dirección del [acceso a galerías privadas](http://localhost/maison
 
 En la ficha de una entrega, usa **Videos** para vincular un archivo de Google Drive con su título. La galería ofrece un reproductor en la misma página y un acceso directo a Drive. El cliente necesita permiso de visualización en Drive y puede tener que iniciar sesión si compartiste el archivo con su cuenta. Los videos se mantienen en Drive. El ZIP contiene los archivos originales de las fotografías.
 
-`setup.php` prepara las tablas de entrega y crea `delivery.key` en el directorio privado. PHP requiere Sodium para cifrar los códigos. Guarda esa clave con el respaldo privado de las galerías: se necesita para consultar y validar los códigos existentes. Los archivos se sirven mediante `entrega-archivo.php` y se conservan fuera del directorio público, separados del portafolio por sus registros de acceso.
+PHP requiere Sodium para cifrar los códigos. Puedes definir `MAISON_DELIVERY_KEY` con una clave de 32 bytes codificada en Base64. Con el campo vacío, una instalación nueva genera `delivery.key` en el directorio privado al usar las entregas por primera vez. Al trasladar galerías existentes, usa su clave original en `.env` o conserva el mismo `delivery.key` junto con el archivo privado. Los originales se sirven mediante `entrega-archivo.php` desde fuera del directorio público.
 
 ## Reconstrucción local
 

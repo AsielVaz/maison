@@ -86,7 +86,7 @@ try {
     exit(1);
 } catch (PDOException $exception) {
     $message = (int) ($exception->errorInfo[1] ?? 0) === 1146
-        ? 'Prepara las tablas de la API con php setup.php.'
+        ? 'Revisa la base de datos de .env y los permisos para crear las tablas de la API.'
         : 'No se pudo completar la operación. Revisa la conexión a MySQL.';
     fwrite(STDERR, $message . PHP_EOL);
     exit(1);

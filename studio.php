@@ -103,15 +103,24 @@ $photoCount = 0;
 $editId = max(0, filter_input(INPUT_GET, 'edit', FILTER_VALIDATE_INT) ?: 0);
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 $canEdit = false;
+$configuredPassword = '';
 $passwordHash = '';
 
 if (!$authenticated) {
     try {
-        $passwordHash = studio_password_hash();
+        $passwordFromEnv = (string) app_config()['studio_password'];
+        if ($passwordFromEnv === '') {
+            $passwordHash = studio_password_hash();
+        } elseif (strlen($passwordFromEnv) < 12 || strlen($passwordFromEnv) > 72 || str_contains($passwordFromEnv, "\0")) {
+            $errors[] = 'Configura MAISON_STUDIO_PASSWORD con un valor de 12 a 72 bytes.';
+        } else {
+            $configuredPassword = $passwordFromEnv;
+        }
     } catch (Throwable $exception) {
         error_log('Maison Lapin studio configuration: ' . $exception::class);
     }
 }
+$loginAvailable = $configuredPassword !== '' || $passwordHash !== '';
 
 $action = '';
 if ($isPost) {
@@ -128,11 +137,12 @@ if ($isPost) {
     }
 }
 
-if ($action === 'login' && !$authenticated && $passwordHash !== '') {
+if ($action === 'login' && !$authenticated && $loginAvailable) {
     $password = $_POST['password'] ?? '';
     if (time() < ($_SESSION['studio_retry_after'] ?? 0)) {
         $errors[] = 'Espera un momento antes de volver a intentarlo.';
-    } elseif (!is_string($password) || strlen($password) > 72 || str_contains($password, "\0") || !password_verify($password, $passwordHash)) {
+    } elseif (!is_string($password) || strlen($password) > 72 || str_contains($password, "\0") ||
+        !($configuredPassword !== '' ? hash_equals($configuredPassword, $password) : password_verify($password, $passwordHash))) {
         $_SESSION['studio_retry_after'] = time() + 2;
         $errors[] = 'La contraseña no coincide.';
     } else {
@@ -253,7 +263,7 @@ $formFeatured = (bool) ($values['featured'] ?? false);
                 <p class="studio-notice studio-error" role="alert"><?= h($error) ?></p>
             <?php endforeach; ?>
 
-            <?php if ($passwordHash !== ''): ?>
+            <?php if ($loginAvailable): ?>
                 <form action="studio.php" method="post" class="studio-login-form">
                     <input type="hidden" name="csrf" value="<?= h($token) ?>">
                     <label for="studio-password">Contraseña</label>
@@ -261,7 +271,7 @@ $formFeatured = (bool) ($values['featured'] ?? false);
                     <button class="studio-button" type="submit" name="action" value="login">Entrar al estudio</button>
                 </form>
             <?php else: ?>
-                <p class="studio-notice" role="status">Ejecuta <code>php setup.php</code> desde la carpeta del proyecto para configurar el acceso.</p>
+                <p class="studio-notice" role="status">Define <code>MAISON_STUDIO_PASSWORD</code> en el archivo <code>.env</code> para habilitar el acceso.</p>
             <?php endif; ?>
         </section>
     <?php else: ?>

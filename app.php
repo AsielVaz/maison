@@ -66,6 +66,7 @@ function app_config(): array
             'contact_email' => 'hola@maisonlapin.art',
             'base_url' => MAISON_DEFAULT_BASE_URL,
             'studio_password' => '',
+            'delivery_key' => '',
         ];
         $config = $local;
         foreach ($defaults as $key => $default) {
@@ -110,7 +111,7 @@ function db(): PDO
             throw new RuntimeException('Revisa el servidor, el puerto y el nombre de la base de datos.');
         }
 
-        $connection = new PDO(
+        $candidate = new PDO(
             "mysql:host={$host};port={$port};dbname={$database};charset=utf8mb4",
             (string) $config['db_user'],
             (string) $config['db_password'],
@@ -120,6 +121,9 @@ function db(): PDO
                 PDO::ATTR_EMULATE_PREPARES => false,
             ],
         );
+        require_once __DIR__ . '/database_schema.php';
+        ensure_database_schema($candidate);
+        $connection = $candidate;
     }
 
     return $connection;
