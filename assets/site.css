@@ -250,6 +250,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 500; }
 .statement-note { margin-block-start: clamp(1.45rem, 4vw, 3rem); max-inline-size: 47ch; color: var(--sepia); }
 .portfolio, .story-index { padding-block: var(--section); }
 .portfolio-intro, .story-index-intro { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; }
+.portfolio-intro-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.4rem; }
 .edition-title { font-size: clamp(3.4rem, 8vw, 8.5rem); line-height: .78; letter-spacing: -.052em; text-wrap: balance; }
 .portfolio-note { color: var(--muted); font-size: .875rem; }
 .story-index .portfolio-note { color: var(--sepia); }

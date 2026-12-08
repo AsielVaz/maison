@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/app.php';
 require_once __DIR__ . '/image_pipeline.php';
+require_once __DIR__ . '/pagination.php';
 
 const DELIVERY_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const DELIVERY_SESSION = 'MaisonDelivery';
@@ -332,6 +333,26 @@ function delivery_photos(PDO $database, int $id): array
     $statement = $database->prepare('SELECT * FROM delivery_photos WHERE gallery_id = ? ORDER BY id');
     $statement->execute([$id]);
     return $statement->fetchAll();
+}
+
+function delivery_photo_page(PDO $database, int $galleryId, mixed $requestedPage = 1): array
+{
+    $count = $database->prepare('SELECT COUNT(*) FROM delivery_photos WHERE gallery_id = ?');
+    $count->execute([$galleryId]);
+    $page = pagination_bounds($requestedPage, (int) $count->fetchColumn(), 20);
+    if ($page['total'] === 0) {
+        return $page + ['photos' => []];
+    }
+
+    $statement = $database->prepare(
+        'SELECT * FROM delivery_photos WHERE gallery_id = ? ORDER BY id ASC LIMIT ? OFFSET ?'
+    );
+    $statement->bindValue(1, $galleryId, PDO::PARAM_INT);
+    $statement->bindValue(2, $page['page_size'], PDO::PARAM_INT);
+    $statement->bindValue(3, ($page['page'] - 1) * $page['page_size'], PDO::PARAM_INT);
+    $statement->execute();
+
+    return $page + ['photos' => $statement->fetchAll()];
 }
 
 function delivery_drive_reference(string $input): ?array

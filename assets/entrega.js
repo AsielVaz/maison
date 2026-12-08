@@ -2,6 +2,8 @@ const deliveryViewer = document.querySelector(".delivery-viewer");
 const deliveryLinks = Array.from(document.querySelectorAll(".delivery-photo-open"));
 
 if (deliveryViewer && typeof deliveryViewer.showModal === "function" && deliveryLinks.length) {
+    const photoOffset = Number(deliveryViewer.dataset.photoOffset) || 0;
+    const photoTotal = Number(deliveryViewer.dataset.photoTotal) || deliveryLinks.length;
     const image = deliveryViewer.querySelector(".delivery-viewer-image");
     const stage = deliveryViewer.querySelector(".delivery-viewer-stage");
     const title = deliveryViewer.querySelector("#delivery-viewer-title");
@@ -27,7 +29,7 @@ if (deliveryViewer && typeof deliveryViewer.showModal === "function" && delivery
         const work = deliveryLinks[current];
         const { title: name, filename, width, height, download: url } = work.dataset;
         const ratio = Number(width) / Number(height);
-        const position = (current + 1) + " / " + deliveryLinks.length;
+        const position = (photoOffset + current + 1) + " / " + photoTotal;
         deliveryViewer.style.setProperty("--delivery-photo-ratio", Number.isFinite(ratio) && ratio > 0 ? ratio : 1.5);
         deliveryViewer.classList.remove("has-photo");
         title.textContent = name;

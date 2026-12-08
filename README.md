@@ -26,6 +26,8 @@ Cada subida conserva el original byte por byte y genera WebP de hasta 2560 px pa
 
 Puedes guardar borradores, publicarlos y elegir cuál ocupará la portada. Las muestras del portafolio se sustituyen automáticamente al publicar la primera foto. Las ilustraciones fotográficas para presentar el estudio y sus servicios están identificadas como demostración.
 
+La portada muestra una selección de hasta seis obras. En [Galería completa](http://localhost/maison/galeria.php), el público puede recorrer todas las fotografías publicadas con 20 por página, filtrar por categoría o ir a una página concreta. MySQL entrega únicamente las filas de la página solicitada. Las miniaturas se cargan al acercarse a la vista y el visor abre la versión ampliada al seleccionar una fotografía.
+
 ## API de carga
 
 La URL base de producción es `https://maisonlapin.art/`. `POST https://maisonlapin.art/api/v1/fotos.php` recibe una fotografía por solicitud para el portafolio o para una entrega privada. Define `MAISON_API_KEY` en `.env` y envía la misma clave en el encabezado `X-API-Key` o en el campo multipart `api_key`. En las entregas privadas también se requiere el código de la galería. El encabezado `Idempotency-Key` es opcional. Consulta los campos, ejemplos y el prompt en la [guía de la API para Codex o Claude](API-MAISON-LAPIN.md).
@@ -40,7 +42,7 @@ La sección **Proyectos** muestra una selección de fotografías publicadas con 
 
 En **Estudio → Entregas**, registra al cliente y crea una o varias galerías para él. Cada galería empieza como borrador y recibe un código aleatorio de 10 caracteres. Sube sus fotografías en lotes de hasta 12, sujeto a los límites de PHP, y activa el acceso cuando esté lista. Puedes volver a la ficha desde la lista de clientes o introducir el código en **Buscar por código**.
 
-Comparte la dirección del [acceso a galerías privadas](http://localhost/maison/entrega.php) y el código por un canal privado. El cliente puede abrir el visor, descargar cada original o elegir **Descargar galería en ZIP** para guardar todos los originales juntos. El código funciona solo para esa galería, se introduce en el formulario y puede renovarse. Desactivar el acceso o renovar el código revoca las sesiones de esa galería. Para enviar una entrega a un cliente fuera de tu equipo, usa la URL del sitio servido por HTTPS.
+Comparte la dirección del [acceso a galerías privadas](http://localhost/maison/entrega.php) y el código por un canal privado. El cliente puede ver 20 fotografías por página, abrir el visor y descargar cada original. **Descargar galería en ZIP** reúne todos los originales de la entrega desde cualquier página. El código funciona solo para esa galería, se introduce en el formulario y puede renovarse. Desactivar el acceso o renovar el código revoca las sesiones de esa galería. Para enviar una entrega a un cliente fuera de tu equipo, usa la URL del sitio servido por HTTPS.
 
 En la ficha de una entrega, usa **Videos** para vincular un archivo de Google Drive con su título. La galería ofrece un reproductor en la misma página y un acceso directo a Drive. El cliente necesita permiso de visualización en Drive y puede tener que iniciar sesión si compartiste el archivo con su cuenta. Los videos se mantienen en Drive. El ZIP contiene los archivos originales de las fotografías.
 

@@ -3,44 +3,154 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/app.php';
+require_once __DIR__ . '/pagination.php';
 
-function portfolio_catalog(): array
+const PORTFOLIO_READ_FIELDS = 'id, title, category, location, taken_on, description, alt_text, featured,
+    web_width, web_height, thumb_width, thumb_height';
+const PORTFOLIO_CATEGORY_LABEL_SQL = "COALESCE(NULLIF(CAST(category AS BINARY), ''), 'Sin categoría')";
+
+function portfolio_page(mixed $requestedPage = 1, mixed $requestedCategory = '', int $pageSize = 20): array
 {
-    static $catalog;
-    if ($catalog !== null) {
-        return $catalog;
-    }
-
+    $pageSize = max(1, $pageSize);
     $available = true;
     try {
-        $photos = db()->query(
-            'SELECT id, title, category, location, taken_on, description, alt_text, featured,
-                    web_width, web_height, thumb_width, thumb_height
-             FROM photos WHERE published = 1 ORDER BY featured DESC, id DESC'
-        )->fetchAll();
+        $database = db();
+        $counts = portfolio_category_counts($database);
+        if ($counts !== []) {
+            $page = portfolio_page_details($counts, $requestedPage, $requestedCategory, $pageSize);
+            $filter = $page['category'] === '' ? '' : ' AND ' . PORTFOLIO_CATEGORY_LABEL_SQL . ' = CAST(:category AS BINARY)';
+            $statement = $database->prepare(
+                'SELECT ' . PORTFOLIO_READ_FIELDS . ' FROM photos WHERE published = 1' . $filter
+                . ' ORDER BY featured DESC, id DESC LIMIT :page_size OFFSET :page_offset'
+            );
+            if ($page['category'] !== '') {
+                $statement->bindValue(':category', $page['category'], PDO::PARAM_STR);
+            }
+            $statement->bindValue(':page_size', $pageSize, PDO::PARAM_INT);
+            $statement->bindValue(':page_offset', ($page['page'] - 1) * $pageSize, PDO::PARAM_INT);
+            $statement->execute();
+
+            return $page + [
+                'photos' => array_map('portfolio_public_photo', $statement->fetchAll()),
+                'is_sample' => false,
+                'available' => true,
+            ];
+        }
     } catch (Throwable $exception) {
         error_log('Maison Lapin: archivo no disponible (' . $exception->getCode() . ').');
         $available = false;
-        $photos = [];
     }
 
-    if ($photos === []) {
-        return $catalog = ['photos' => portfolio_samples(), 'is_sample' => true, 'available' => $available];
+    $samples = portfolio_samples();
+    $counts = array_count_values(array_column($samples, 'category'));
+    $page = portfolio_page_details($counts, $requestedPage, $requestedCategory, $pageSize);
+    if ($page['category'] !== '') {
+        $samples = array_values(array_filter($samples, static fn(array $photo): bool => $photo['category'] === $page['category']));
     }
 
-    foreach ($photos as &$photo) {
-        $id = (string) $photo['id'];
-        $photo['key'] = 'foto-' . $id;
-        $photo['demo'] = false;
-        $photo['featured'] = (bool) $photo['featured'];
-        $photo['web'] = 'photo.php?id=' . $id . '&size=web';
-        $photo['thumb'] = 'photo.php?id=' . $id . '&size=thumb';
-        $photo['alt_text'] = $photo['alt_text'] === '' ? $photo['title'] : $photo['alt_text'];
-        $photo['category'] = $photo['category'] === '' ? 'Sin categoría' : $photo['category'];
-    }
-    unset($photo);
+    return $page + [
+        'photos' => array_slice($samples, ($page['page'] - 1) * $pageSize, $pageSize),
+        'is_sample' => true,
+        'available' => $available,
+    ];
+}
 
-    return $catalog = ['photos' => $photos, 'is_sample' => false, 'available' => $available];
+function portfolio_category_counts(PDO $database): array
+{
+    static $counts;
+    if ($counts === null) {
+        $rows = $database->query(
+            'SELECT ' . PORTFOLIO_CATEGORY_LABEL_SQL . ' AS category_label, COUNT(*) AS photo_count
+             FROM photos WHERE published = 1 GROUP BY category_label ORDER BY category_label'
+        )->fetchAll();
+        $counts = array_column($rows, 'photo_count', 'category_label');
+    }
+    return $counts;
+}
+
+function portfolio_page_details(array $counts, mixed $requestedPage, mixed $requestedCategory, int $pageSize): array
+{
+    $categories = array_map('strval', array_keys($counts));
+    natcasesort($categories);
+    $category = is_string($requestedCategory) && isset($counts[$requestedCategory]) ? $requestedCategory : '';
+    $allTotal = (int) array_sum($counts);
+    $total = $category === '' ? $allTotal : (int) $counts[$category];
+    return [
+        'categories' => array_values($categories),
+        'category' => $category,
+        'all_total' => $allTotal,
+    ] + pagination_bounds($requestedPage, $total, $pageSize);
+}
+
+function portfolio_public_photo(array $photo): array
+{
+    $id = (string) $photo['id'];
+    $photo['key'] = 'foto-' . $id;
+    $photo['demo'] = false;
+    $photo['featured'] = (bool) $photo['featured'];
+    $photo['web'] = 'photo.php?id=' . $id . '&size=web';
+    $photo['thumb'] = 'photo.php?id=' . $id . '&size=thumb';
+    $photo['alt_text'] = $photo['alt_text'] === '' ? $photo['title'] : $photo['alt_text'];
+    $photo['category'] = $photo['category'] === '' ? 'Sin categoría' : $photo['category'];
+    return $photo;
+}
+
+function portfolio_project(mixed $key): array
+{
+    $project = ['photo' => null, 'related' => [], 'unavailable' => false];
+    if (!is_string($key) || preg_match('/\A[a-z0-9-]{1,100}\z/', $key) !== 1) {
+        return $project;
+    }
+
+    $isPhoto = str_starts_with($key, 'foto-');
+    try {
+        if ($isPhoto) {
+            $id = substr($key, 5);
+            if (preg_match('/\A[1-9][0-9]{0,19}\z/', $id) !== 1
+                || (strlen($id) === 20 && strcmp($id, '18446744073709551615') > 0)) {
+                return $project;
+            }
+
+            $database = db();
+            $lookup = $database->prepare(
+                'SELECT ' . PORTFOLIO_READ_FIELDS . ' FROM photos WHERE published = 1 AND id = CAST(? AS UNSIGNED)'
+            );
+            $lookup->execute([$id]);
+            $current = $lookup->fetch();
+            if ($current === false) {
+                return $project;
+            }
+
+            $photo = $project['photo'] = portfolio_public_photo($current);
+            $related = $database->prepare(
+                'SELECT ' . PORTFOLIO_READ_FIELDS . ' FROM photos WHERE published = 1 AND id <> CAST(:id AS UNSIGNED)
+                 ORDER BY (' . PORTFOLIO_CATEGORY_LABEL_SQL . ' = CAST(:category AS BINARY)) DESC, featured DESC, id DESC LIMIT 2'
+            );
+            $related->execute(['id' => $id, 'category' => $photo['category']]);
+            $project['related'] = array_map('portfolio_public_photo', $related->fetchAll());
+            return $project;
+        }
+
+        if (db()->query('SELECT 1 FROM photos WHERE published = 1 LIMIT 1')->fetchColumn() !== false) {
+            return $project;
+        }
+    } catch (Throwable $exception) {
+        error_log('Maison Lapin: obra no disponible (' . $exception->getCode() . ').');
+        if ($isPhoto) {
+            $project['unavailable'] = $project['photo'] === null;
+            return $project;
+        }
+    }
+
+    $samples = portfolio_samples();
+    foreach ($samples as $sample) {
+        if ($sample['key'] === $key) {
+            $project['photo'] = $sample;
+            $project['related'] = portfolio_related($samples, $sample);
+            break;
+        }
+    }
+    return $project;
 }
 
 function portfolio_samples(): array

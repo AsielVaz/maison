@@ -14,7 +14,7 @@ if (!function_exists('h')) {
                 <span translate="no">Maison Lapin</span>
             </a>
             <nav aria-label="Navegación secundaria">
-                <a href="#obra">Portafolio</a>
+                <a href="galeria.php">Galería completa</a>
                 <a href="#proyectos">Proyectos</a>
                 <a href="#experiencias">Experiencias</a>
                 <a href="#maison">La Maison</a>

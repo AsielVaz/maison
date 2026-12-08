@@ -6,7 +6,7 @@ require_once __DIR__ . '/portfolio.php';
 
 header('Cache-Control: no-cache');
 
-$catalog = portfolio_catalog();
+$catalog = portfolio_page(1, '', 6);
 $photos = $catalog['photos'];
 $isSample = $catalog['is_sample'];
 $featured = portfolio_featured($catalog);
@@ -35,14 +35,16 @@ if ($isSample && is_file(__DIR__ . '/assets/demo-couverture.webp')) {
     }
 }
 
-$categories = array_values(array_unique(array_column($photos, 'category')));
-natcasesort($categories);
-$activeCategory = $_GET['categoria'] ?? '';
-$activeCategory = is_string($activeCategory) && in_array($activeCategory, $categories, true) ? $activeCategory : '';
-$selection = $activeCategory === '' ? $photos : array_values(array_filter($photos, static fn(array $photo): bool => $photo['category'] === $activeCategory));
+$categories = $catalog['categories'];
+$requestedCategory = $_GET['categoria'] ?? '';
+$preview = is_string($requestedCategory) && in_array($requestedCategory, $categories, true)
+    ? portfolio_page(1, $requestedCategory, 6)
+    : $catalog;
+$activeCategory = $preview['category'];
+$selection = $preview['photos'];
 $collectionCount = count($selection);
 $description = 'Maison Lapin. Fotografía de autor, bodas, retratos y narrativa cinematográfica.';
-$navigation = ['#inicio' => 'Inicio', '#obra' => 'Portafolio', '#proyectos' => 'Proyectos', '#experiencias' => 'Experiencias', '#maison' => 'La Maison',
+$navigation = ['#inicio' => 'Inicio', 'galeria.php' => 'Portafolio', '#proyectos' => 'Proyectos', '#experiencias' => 'Experiencias', '#maison' => 'La Maison',
     '#contacto' => 'Contacto', 'entrega.php' => 'Galerías privadas'];
 ?>
 <!doctype html>
@@ -146,7 +148,10 @@ $navigation = ['#inicio' => 'Inicio', '#obra' => 'Portafolio', '#proyectos' => '
             <div class="site-shell">
                 <div class="portfolio-intro">
                     <h2 class="edition-title" id="portfolio-title">Portafolio</h2>
-                    <?php if ($isSample): ?><p class="portfolio-note">Obras de demostración</p><?php endif; ?>
+                    <div class="portfolio-intro-links">
+                        <?php if ($isSample): ?><p class="portfolio-note">Obras de demostración</p><?php endif; ?>
+                        <a class="edition-link" href="galeria.php">Ver galería completa</a>
+                    </div>
                 </div>
                 <nav class="filters" aria-label="Categorías del portafolio">
                     <a href="./#obra" data-filter=""<?= $activeCategory === '' ? ' aria-current="true"' : '' ?>>Todas</a>
@@ -155,32 +160,7 @@ $navigation = ['#inicio' => 'Inicio', '#obra' => 'Portafolio', '#proyectos' => '
                     <?php endforeach; ?>
                 </nav>
                 <p class="screen-reader gallery-status" role="status"></p>
-                <div class="works" data-count="<?= $collectionCount ?>">
-                    <?php if ($selection === []): ?><p class="portfolio-note">Las obras aparecerán cuando se publiquen en el Estudio.</p><?php endif; ?>
-                    <?php foreach ($selection as $index => $photo): ?>
-                        <?php $captionId = 'obra-' . $index; ?>
-                        <article class="work">
-                            <a class="work-link" href="<?= h($photo['web']) ?>"
-                               aria-labelledby="<?= h($captionId) ?>-titulo <?= h($captionId) ?>-datos"
-                               data-title="<?= h($photo['title']) ?>" data-alt="<?= h($photo['alt_text']) ?>"
-                               data-category="<?= h($photo['category']) ?>" data-location="<?= h($photo['location']) ?>"
-                               data-width="<?= (int) $photo['web_width'] ?>" data-height="<?= (int) $photo['web_height'] ?>"
-                               data-date="<?= h($photo['taken_on']) ?>" data-description="<?= h($photo['description']) ?>"
-                               data-story="<?= h(portfolio_story_url($photo)) ?>">
-                                <span class="work-image" style="--art-ratio: <?= max(1, (int) $photo['web_width']) ?> / <?= max(1, (int) $photo['web_height']) ?>">
-                                    <img src="<?= h($photo['thumb']) ?>" width="<?= (int) $photo['thumb_width'] ?>"
-                                         height="<?= (int) $photo['thumb_height'] ?>" alt="<?= h($photo['alt_text']) ?>"
-                                         loading="lazy" decoding="async">
-                                    <span class="work-expand" aria-hidden="true">+</span>
-                                </span>
-                                <div class="work-caption">
-                                    <h3 id="<?= h($captionId) ?>-titulo"><?= h($photo['title']) ?></h3>
-                                    <span id="<?= h($captionId) ?>-datos"><?= h($photo['category']) ?><?= $photo['location'] !== '' ? ' / ' . h($photo['location']) : '' ?></span>
-                                </div>
-                            </a>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
+                <?php require __DIR__ . '/sections/portfolio-works.php'; ?>
             </div>
         </section>
 
@@ -230,46 +210,6 @@ $navigation = ['#inicio' => 'Inicio', '#obra' => 'Portafolio', '#proyectos' => '
 
     <?php require __DIR__ . '/sections/footer.php'; ?>
 
-    <dialog class="viewer" aria-labelledby="viewer-title">
-        <div class="viewer-inner">
-            <div class="viewer-bar">
-                <span class="viewer-brand" translate="no"><img src="assets/mark.svg" width="33" height="33" alt="">Maison Lapin</span>
-                <div class="viewer-actions">
-                    <button class="viewer-fullscreen viewer-button" type="button" aria-pressed="false">
-                        <span class="viewer-size-label">Pantalla completa</span>
-                    </button>
-                    <button class="viewer-close viewer-button" type="button" aria-label="Cerrar fotografía">
-                        Cerrar <span class="viewer-x" aria-hidden="true"></span>
-                    </button>
-                </div>
-            </div>
-            <div class="viewer-exhibit">
-                <div class="viewer-stage">
-                    <img class="viewer-image" alt="">
-                    <p class="viewer-status" role="status" hidden></p>
-                </div>
-                <div class="viewer-caption">
-                    <div class="viewer-details">
-                        <p class="viewer-category" hidden></p>
-                        <h2 id="viewer-title" aria-live="polite"></h2>
-                        <p class="viewer-meta" hidden></p>
-                        <p class="viewer-description" hidden></p>
-                    </div>
-                    <div class="viewer-tools">
-                        <nav class="viewer-controls" aria-label="Navegación entre fotografías" hidden>
-                            <button class="viewer-previous viewer-button" type="button" aria-label="Fotografía anterior">
-                                <span class="viewer-chevron" aria-hidden="true"></span> Anterior
-                            </button>
-                            <span class="viewer-count"></span>
-                            <button class="viewer-next viewer-button" type="button" aria-label="Siguiente fotografía">
-                                Siguiente <span class="viewer-chevron" aria-hidden="true"></span>
-                            </button>
-                        </nav>
-                        <a class="viewer-story edition-link" href="./#proyectos">Ver historia</a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </dialog>
+    <?php require __DIR__ . '/sections/viewer.php'; ?>
 </body>
 </html>

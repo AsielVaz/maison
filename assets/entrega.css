@@ -215,6 +215,15 @@ main:focus { outline: none; }
 }
 .delivery-total { color: var(--delivery-stone); font-size: .9375rem; }
 .delivery-collection {
+    --pager-text: var(--delivery-ink);
+    --pager-muted: var(--delivery-muted);
+    --pager-accent: #644821;
+    --pager-active: #e7dfd2;
+    --pager-rule: #beb4a4;
+    --pager-field: #8a7961;
+    --pager-surface: var(--delivery-paper);
+    --pager-on-accent: var(--delivery-paper);
+    --pager-font: var(--delivery-sans);
     min-block-size: max(17rem, 35vh);
     padding-block: clamp(1.8rem, 5vw, 4.5rem) clamp(3.25rem, 8vw, 7rem);
     color: var(--delivery-ink);
@@ -222,7 +231,28 @@ main:focus { outline: none; }
     color-scheme: light;
 }
 .delivery-collection :focus-visible { outline-color: #7b5d33; }
+.delivery-collection:focus-visible { outline: 2px solid #7b5d33; outline-offset: -.2rem; }
 .delivery-empty { max-inline-size: 48ch; margin-block: 1.5rem; color: var(--delivery-muted); }
+.delivery-photo-tools {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin-block-end: clamp(.9rem, 2.75vw, 2.35rem);
+    padding-block-end: .35rem;
+    border-block-end: 1px solid var(--pager-rule);
+    font-size: .875rem;
+}
+.delivery-photo-range { color: var(--delivery-muted); font-variant-numeric: tabular-nums; }
+.delivery-photo-tools a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    color: var(--pager-accent);
+    text-underline-offset: .25em;
+}
+.delivery-photo-tools a:hover { text-decoration-thickness: .14em; }
 .delivery-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -364,11 +394,12 @@ main:focus { outline: none; }
     border-block-end: 1px solid var(--delivery-rule);
     background: var(--delivery-dark);
 }
-.delivery-viewer-header > p {
+#delivery-viewer-title {
     color: var(--delivery-stone);
     font-size: .875rem;
     overflow-wrap: anywhere;
 }
+.delivery-viewer-page { color: var(--delivery-stone); font-size: .8125rem; }
 .delivery-viewer-stage {
     position: relative;
     display: grid;

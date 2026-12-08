@@ -17,6 +17,9 @@ if (!in_array($method, ['GET', 'HEAD', 'POST'], true)) {
 $token = $_SESSION['delivery_csrf'] ??= bin2hex(random_bytes(32));
 $gallery = null;
 $photos = [];
+$photoCount = 0;
+$photoOffset = 0;
+$page = $pageCount = 1;
 $videos = [];
 $error = '';
 
@@ -56,7 +59,12 @@ try {
         $database = db();
         $gallery = delivery_active_gallery($database);
         if ($gallery !== null) {
-            $photos = delivery_photos($database, (int) $gallery['id']);
+            $photoPage = delivery_photo_page($database, (int) $gallery['id'], $_GET['pagina'] ?? 1);
+            $photos = $photoPage['photos'];
+            $photoCount = $photoPage['total'];
+            $page = $photoPage['page'];
+            $pageCount = $photoPage['page_count'];
+            $photoOffset = ($page - 1) * $photoPage['page_size'];
             $videos = delivery_videos($database, (int) $gallery['id']);
         }
     }
@@ -67,7 +75,7 @@ try {
 }
 
 $isPrivate = $gallery !== null;
-$photoCount = count($photos);
+$pagePhotoCount = count($photos);
 $videoCount = count($videos);
 $counts = [];
 if ($photoCount > 0) {
@@ -76,7 +84,11 @@ if ($photoCount > 0) {
 if ($videoCount > 0) {
     $counts[] = $videoCount === 1 ? '1 video' : $videoCount . ' videos';
 }
-$pageTitle = $isPrivate ? $gallery['title'] . ' — Maison Lapin' : 'Entrega privada — Maison Lapin';
+$pageTitle = $isPrivate ? $gallery['title'] : 'Entrega privada';
+if ($pageCount > 1) {
+    $pageTitle .= ' · Página ' . $page;
+}
+$pageTitle .= ' — Maison Lapin';
 ?>
 <!doctype html>
 <html lang="es-MX">
@@ -87,8 +99,9 @@ $pageTitle = $isPrivate ? $gallery['title'] . ' — Maison Lapin' : 'Entrega pri
     <title><?= h($pageTitle) ?></title>
     <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
     <link rel="stylesheet" href="assets/fonts.css">
+    <?php if ($error === '' && $pageCount > 1): ?><link rel="stylesheet" href="assets/pagination.css"><?php endif; ?>
     <link rel="stylesheet" href="assets/entrega.css">
-    <?php if ($isPrivate && $error === '' && ($photoCount > 0 || $videoCount > 0)): ?><script src="assets/entrega.js" defer></script><?php endif; ?>
+    <?php if ($isPrivate && $error === '' && ($pagePhotoCount > 0 || $videoCount > 0)): ?><script src="assets/entrega.js" defer></script><?php endif; ?>
 </head>
 <body class="<?= $isPrivate ? 'delivery-private' : 'delivery-guest' ?>">
     <a class="delivery-skip" href="#principal">Saltar al contenido</a>
@@ -154,19 +167,32 @@ $pageTitle = $isPrivate ? $gallery['title'] . ' — Maison Lapin' : 'Entrega pri
             </section>
 
             <?php if ($error !== '' || $photoCount > 0 || $videoCount === 0): ?>
-            <section class="delivery-collection" aria-label="<?= $photoCount > 0 ? 'Fotografías de la entrega' : 'Archivos de la entrega' ?>">
+            <section class="delivery-collection" id="fotografias" tabindex="-1" aria-label="<?= $photoCount > 0 ? 'Fotografías de la entrega' : 'Archivos de la entrega' ?>">
                 <div class="delivery-shell">
                     <?php if ($error !== ''): ?>
                         <p class="delivery-empty" role="alert"><?= h($error) ?></p>
                     <?php elseif ($photoCount === 0): ?>
                         <p class="delivery-empty">Todavía no hay archivos en esta entrega.</p>
+                    <?php elseif ($pagePhotoCount === 0): ?>
+                        <p class="delivery-empty">En esta página ya no hay fotografías.</p>
                     <?php else: ?>
+                        <?php if ($pageCount > 1): ?>
+                            <?php
+                            $firstPhoto = $photoOffset + 1;
+                            $lastPhoto = $photoOffset + $pagePhotoCount;
+                            $range = $firstPhoto === $lastPhoto ? (string) $firstPhoto : $firstPhoto . '–' . $lastPhoto;
+                            ?>
+                            <div class="delivery-photo-tools">
+                                <p class="delivery-photo-range"><?= h($range) ?> de <?= $photoCount ?> fotografías</p>
+                                <a href="#gallery-pagination">Ir a la paginación</a>
+                            </div>
+                        <?php endif; ?>
                         <div class="delivery-grid">
                             <?php foreach ($photos as $index => $photo): ?>
                                 <?php
                                 $media = 'entrega-archivo.php?id=' . (int) $photo['id'] . '&size=';
                                 $filename = $photo['original_name'];
-                                $title = 'Fotografía ' . ($index + 1);
+                                $title = 'Fotografía ' . ($photoOffset + $index + 1);
                                 ?>
                                 <figure class="delivery-photo">
                                     <a class="delivery-photo-open" href="<?= h($media . 'web') ?>" aria-label="<?= h('Ver ' . $title) ?>"
@@ -184,6 +210,14 @@ $pageTitle = $isPrivate ? $gallery['title'] . ' — Maison Lapin' : 'Entrega pri
                                 </figure>
                             <?php endforeach; ?>
                         </div>
+                    <?php endif; ?>
+                    <?php if ($error === '' && $pageCount > 1): ?>
+                        <?php
+                        $paginationPath = 'entrega.php';
+                        $paginationQuery = [];
+                        $paginationFragment = '#fotografias';
+                        require __DIR__ . '/sections/pagination.php';
+                        ?>
                     <?php endif; ?>
                 </div>
             </section>
@@ -216,10 +250,15 @@ $pageTitle = $isPrivate ? $gallery['title'] . ' — Maison Lapin' : 'Entrega pri
             <?php endif; ?>
         </main>
 
-        <?php if ($error === '' && $photoCount > 0): ?>
-            <dialog class="delivery-viewer" aria-labelledby="delivery-viewer-title">
+        <?php if ($error === '' && $pagePhotoCount > 0): ?>
+            <dialog class="delivery-viewer" aria-labelledby="delivery-viewer-title"
+                    <?php if ($pageCount > 1): ?>aria-describedby="delivery-viewer-page"<?php endif; ?>
+                    data-photo-offset="<?= $photoOffset ?>" data-photo-total="<?= $photoCount ?>">
                 <div class="delivery-viewer-header">
-                    <p id="delivery-viewer-title" aria-live="polite"></p>
+                    <div>
+                        <p id="delivery-viewer-title" aria-live="polite"></p>
+                        <?php if ($pageCount > 1): ?><p class="delivery-viewer-page" id="delivery-viewer-page">Página <?= $page ?> de <?= $pageCount ?></p><?php endif; ?>
+                    </div>
                     <button class="delivery-text-button delivery-viewer-close" type="button" aria-label="Cerrar visor">Cerrar</button>
                 </div>
                 <div class="delivery-viewer-stage">

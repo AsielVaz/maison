@@ -6,20 +6,9 @@ require_once __DIR__ . '/portfolio.php';
 
 header('Cache-Control: no-cache');
 
-$catalog = portfolio_catalog();
-$requestedKey = $_GET['obra'] ?? '';
-$validKey = is_string($requestedKey) && preg_match('/\A[a-z0-9-]{1,100}\z/', $requestedKey) === 1;
-$photo = null;
-if ($validKey) {
-    foreach ($catalog['photos'] as $candidate) {
-        if ($candidate['key'] === $requestedKey) {
-            $photo = $candidate;
-            break;
-        }
-    }
-}
-
-$unavailable = $photo === null && $validKey && str_starts_with($requestedKey, 'foto-') && !$catalog['available'];
+$project = portfolio_project($_GET['obra'] ?? '');
+$photo = $project['photo'];
+$unavailable = $project['unavailable'];
 if ($photo === null) {
     http_response_code($unavailable ? 503 : 404);
 }
@@ -31,7 +20,7 @@ $plainNotes = trim(preg_replace('/\s+/u', ' ', $notes) ?? '');
 $summary = $plainNotes !== ''
     ? mb_strimwidth($plainNotes, 0, 165, '…', 'UTF-8')
     : ($photo !== null ? 'Una obra del portafolio de Maison Lapin en ' . $photo['category'] . '.' : 'Portafolio de fotografía de Maison Lapin.');
-$related = $photo !== null ? portfolio_related($catalog['photos'], $photo) : [];
+$related = $project['related'];
 $captureLabel = '';
 if (!empty($photo['taken_on'])) {
     $captureDate = DateTimeImmutable::createFromFormat('!Y-m-d', $photo['taken_on']);
@@ -79,7 +68,7 @@ if (!empty($photo['taken_on'])) {
                 <span>Maison Lapin</span>
             </a>
             <nav class="project-navigation" aria-label="Principal">
-                <a href="./#obra">Portafolio</a>
+                <a href="galeria.php">Portafolio</a>
                 <a href="./#contacto">Reservar <span class="project-desktop-label">una sesión</span></a>
             </nav>
         </div>
@@ -150,7 +139,7 @@ if (!empty($photo['taken_on'])) {
             <section class="project-frame project-error" aria-labelledby="project-title">
                 <h1 id="project-title"><?= h($title) ?></h1>
                 <p><?= $unavailable ? 'Puedes intentar abrir esta obra más tarde.' : 'Puedes seguir recorriendo la selección del portafolio.' ?></p>
-                <a href="./#obra">Volver al portafolio</a>
+                <a href="galeria.php">Volver al portafolio</a>
             </section>
         <?php endif; ?>
     </main>
@@ -163,7 +152,7 @@ if (!empty($photo['taken_on'])) {
             </a>
             <nav class="project-footer-links" aria-label="Volver a la selección">
                 <a href="./#proyectos" class="project-back">Volver a proyectos</a>
-                <a href="./#obra" class="project-back">Volver al portafolio</a>
+                <a href="galeria.php" class="project-back">Volver al portafolio</a>
             </nav>
         </div>
     </footer>
