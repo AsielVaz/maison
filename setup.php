@@ -88,9 +88,15 @@ try {
 
             fwrite(STDOUT, "La base de datos y el acceso al estudio están listos.\n");
         } else {
-            $password = $readPassword
-                ? rtrim((string) fgets(STDIN, 1024), "\r\n")
-                : strtr(base64_encode(random_bytes(18)), '+/', '-_');
+            $configuredPassword = (string) app_config()['studio_password'];
+            $generated = !$readPassword && $configuredPassword === '';
+            if ($readPassword) {
+                $password = rtrim((string) fgets(STDIN, 1024), "\r\n");
+            } elseif ($generated) {
+                $password = strtr(base64_encode(random_bytes(18)), '+/', '-_');
+            } else {
+                $password = $configuredPassword;
+            }
 
             if (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
                 throw new RuntimeException('Usa una contraseña de entre 12 y 72 bytes.');
@@ -115,7 +121,7 @@ try {
 
             fwrite(STDOUT, "La base de datos y el acceso al estudio están listos.\n");
 
-            if (!$readPassword) {
+            if ($generated) {
                 fwrite(STDOUT, "Contraseña del estudio (se muestra una sola vez): {$password}\n");
             }
         }

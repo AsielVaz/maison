@@ -10,15 +10,15 @@ Casa de fotografía de autor, bodas, retratos, editoriales y narrativa cinematog
 
 1. Inicia Apache y MySQL en Laragon.
 2. En una instalación nueva, copia `.env.example` como `.env` en la raíz del proyecto. Configura las credenciales de MySQL, `MAISON_STORAGE_DIR`, `MAISON_BASE_URL` y `MAISON_CONTACT_EMAIL`. Apache bloquea el acceso web a estos archivos y Git excluye el `.env` real.
-3. Ejecuta `setup.php` solo desde la consola. Prepara las tablas y muestra la contraseña del Estudio al crearla. Usa una ruta de almacenamiento absoluta fuera de la raíz pública. Su carpeta contenedora debe existir.
+3. Ejecuta `setup.php` solo desde la consola. Prepara las tablas e inicializa el acceso al Estudio. Usa una ruta de almacenamiento absoluta fuera de la raíz pública. Su carpeta contenedora debe existir.
 
 ```powershell
 & 'C:/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe' setup.php
 ```
 
-En la instalación local, la carpeta privada es `C:/laragon/data/maison-photos`. Para generar otra contraseña del Estudio, ejecuta el mismo comando con `--rotate-password`. Para usar una contraseña propia, agrega `--password-stdin` y proporciónala por la entrada estándar.
+En la instalación local, la carpeta privada es `C:/laragon/data/maison-photos`. Puedes definir la contraseña del Estudio con `MAISON_STUDIO_PASSWORD` en `.env`. Si ya existe un acceso, aplica el valor nuevo con `php setup.php --rotate-password`. Deja la variable vacía para que el instalador genere una contraseña y la muestre una sola vez. La opción `--password-stdin` toma la contraseña de la entrada estándar.
 
-PHP carga las variables del proceso, después `.env`, después `config.local.php` si está presente y finalmente los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. La contraseña del Estudio, la clave de entregas y los tokens de API se gestionan mediante los mecanismos existentes. Los campos comentados de token y código en la plantilla sirven de referencia para el entorno del agente que hará la carga.
+PHP carga las variables del proceso, después `.env`, después `config.local.php` si está presente y finalmente los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. El Estudio verifica la contraseña con el hash que guarda `setup.php` en la carpeta privada. Los campos comentados de token y código en la plantilla sirven de referencia para el entorno del agente que hará la carga.
 
 ## Fotografías
 

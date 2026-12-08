@@ -65,6 +65,7 @@ function app_config(): array
             'storage_dir' => dirname(__DIR__, 2) . '/data/maison-photos',
             'contact_email' => 'hola@maisonlapin.art',
             'base_url' => MAISON_DEFAULT_BASE_URL,
+            'studio_password' => '',
         ];
         $config = $local;
         foreach ($defaults as $key => $default) {
