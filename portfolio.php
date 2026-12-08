@@ -153,5 +153,5 @@ function portfolio_absolute_url(string $path): string
         return $scheme . '://' . $host . rtrim($directory, '/') . '/' . ltrim($path, '/');
     }
 
-    return 'https://maisonlapin.art/' . ltrim($path, '/');
+    return app_base_url() . ltrim($path, '/');
 }

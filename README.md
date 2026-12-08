@@ -9,14 +9,16 @@ Casa de fotografía de autor, bodas, retratos, editoriales y narrativa cinematog
 ## Puesta en marcha
 
 1. Inicia Apache y MySQL en Laragon.
-2. Si copias el proyecto a otro entorno, configura MySQL con `MAISON_DB_HOST`, `MAISON_DB_PORT`, `MAISON_DB_NAME`, `MAISON_DB_USER` y `MAISON_DB_PASSWORD`, o usa un `config.local.php` que devuelva los campos equivalentes en minúsculas y sin el prefijo. El archivo local está excluido de Git y protegido por Apache.
-3. Ejecuta `setup.php` solo desde la consola. Crea la tabla si hace falta y muestra la contraseña del Estudio al crearla. El directorio privado debe estar fuera de la raíz pública y su carpeta contenedora debe existir. Puedes cambiarlo con `MAISON_STORAGE_DIR` o `storage_dir`.
+2. En una instalación nueva, copia `.env.example` como `.env` en la raíz del proyecto. Configura las credenciales de MySQL, `MAISON_STORAGE_DIR`, `MAISON_BASE_URL` y `MAISON_CONTACT_EMAIL`. Apache bloquea el acceso web a estos archivos y Git excluye el `.env` real.
+3. Ejecuta `setup.php` solo desde la consola. Prepara las tablas y muestra la contraseña del Estudio al crearla. Usa una ruta de almacenamiento absoluta fuera de la raíz pública. Su carpeta contenedora debe existir.
 
 ```powershell
 & 'C:/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe' setup.php
 ```
 
 En la instalación local, la carpeta privada es `C:/laragon/data/maison-photos`. Para generar otra contraseña del Estudio, ejecuta el mismo comando con `--rotate-password`. Para usar una contraseña propia, agrega `--password-stdin` y proporciónala por la entrada estándar.
+
+PHP carga las variables del proceso, después `.env`, después `config.local.php` si está presente y finalmente los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. La contraseña del Estudio, la clave de entregas y los tokens de API se gestionan mediante los mecanismos existentes. Los campos comentados de token y código en la plantilla sirven de referencia para el entorno del agente que hará la carga.
 
 ## Fotografías
 
@@ -28,11 +30,11 @@ Puedes guardar borradores, publicarlos y elegir cuál ocupará la portada. Las m
 
 ## API de carga
 
-`POST /maison/api/v1/fotos.php` recibe fotografías para el portafolio o para una entrega privada. Ejecuta `setup.php` para preparar las tablas y usa `api-token.php` desde la consola para crear y revocar accesos de escritura. La [guía de la API y el prompt para Codex o Claude](API-MAISON-LAPIN.md) incluyen los campos, ejemplos de carga y recuperación de reintentos.
+La URL base de producción es `https://maisonlapin.art/`. `POST https://maisonlapin.art/api/v1/fotos.php` recibe fotografías para el portafolio o para una entrega privada cuando el sitio está publicado en la raíz del dominio. Ejecuta `setup.php` en esa instalación para preparar las tablas y usa `api-token.php` desde la consola para crear y revocar accesos de escritura. La [guía de la API y el prompt para Codex o Claude](API-MAISON-LAPIN.md) incluyen los campos, ejemplos de carga y recuperación de reintentos.
 
 ## Reservaciones y fichas de obra
 
-El formulario valida los campos localmente y abre un borrador en la aplicación de correo del visitante. El visitante revisa y envía el mensaje. El sitio no almacena la consulta ni la envía desde el servidor. El correo inicial es provisional y se cambia con `contact_email` en la configuración local.
+El formulario valida los campos localmente y abre un borrador en la aplicación de correo del visitante. El visitante revisa y envía el mensaje. El sitio no almacena la consulta ni la envía desde el servidor. Puedes cambiar el correo con `MAISON_CONTACT_EMAIL` en `.env`.
 
 La sección **Proyectos** muestra una selección de fotografías publicadas con su título y descripción del Estudio. Cada imagen lleva a su ficha en `proyecto.php?obra=<clave>`, donde también se muestran otras obras del portafolio cuando existen. Mientras el catálogo está vacío, la sección muestra proyectos identificados como demostración. El dominio canónico es `maisonlapin.art`. En localhost se usa la dirección local.
 

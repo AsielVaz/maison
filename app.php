@@ -2,6 +2,47 @@
 
 declare(strict_types=1);
 
+const MAISON_DEFAULT_BASE_URL = 'https://maisonlapin.art/';
+
+function app_read_env(string $path): array
+{
+    if (!is_file($path)) {
+        return [];
+    }
+    $lines = @file($path, FILE_IGNORE_NEW_LINES);
+    if ($lines === false) {
+        throw new RuntimeException('No se pudo leer el archivo .env.');
+    }
+
+    $values = [];
+    foreach ($lines as $index => $rawLine) {
+        $line = trim($index === 0 && str_starts_with($rawLine, "\xEF\xBB\xBF") ? substr($rawLine, 3) : $rawLine);
+        if ($line === '' || $line[0] === '#') {
+            continue;
+        }
+
+        $error = 'Revisa el formato de .env en la línea ' . ($index + 1) . '.';
+        if (!preg_match('/\A([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)\z/', $line, $parts)) {
+            throw new RuntimeException($error);
+        }
+        $value = trim($parts[2]);
+        if (str_starts_with($value, '"')) {
+            try {
+                $value = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                throw new RuntimeException($error);
+            }
+        } elseif (str_starts_with($value, "'")) {
+            if (strlen($value) < 2 || !str_ends_with($value, "'")) {
+                throw new RuntimeException($error);
+            }
+            $value = substr($value, 1, -1);
+        }
+        $values[$parts[1]] = $value;
+    }
+    return $values;
+}
+
 function app_config(): array
 {
     static $config;
@@ -14,17 +55,44 @@ function app_config(): array
             throw new RuntimeException('La configuración local debe devolver un arreglo.');
         }
 
-        $config = $local + [
-            'db_host' => getenv('MAISON_DB_HOST') ?: '127.0.0.1',
-            'db_port' => getenv('MAISON_DB_PORT') ?: '3306',
-            'db_name' => getenv('MAISON_DB_NAME') ?: 'lapin',
-            'db_user' => getenv('MAISON_DB_USER') ?: 'root',
-            'db_password' => (string) getenv('MAISON_DB_PASSWORD'),
-            'storage_dir' => getenv('MAISON_STORAGE_DIR') ?: dirname(__DIR__, 2) . '/data/maison-photos',
+        $file = app_read_env(__DIR__ . '/.env');
+        $defaults = [
+            'db_host' => '127.0.0.1',
+            'db_port' => '3306',
+            'db_name' => 'lapin',
+            'db_user' => 'root',
+            'db_password' => '',
+            'storage_dir' => dirname(__DIR__, 2) . '/data/maison-photos',
+            'contact_email' => 'hola@maisonlapin.art',
+            'base_url' => MAISON_DEFAULT_BASE_URL,
         ];
+        $config = $local;
+        foreach ($defaults as $key => $default) {
+            $name = 'MAISON_' . strtoupper($key);
+            $processValue = getenv($name);
+            $config[$key] = $processValue !== false ? $processValue : ($file[$name] ?? $local[$key] ?? $default);
+        }
     }
 
     return $config;
+}
+
+function app_base_url(): string
+{
+    try {
+        $url = (string) app_config()['base_url'];
+    } catch (Throwable) {
+        return MAISON_DEFAULT_BASE_URL;
+    }
+    if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+        return MAISON_DEFAULT_BASE_URL;
+    }
+    $parsed = parse_url($url);
+    if (strtolower($parsed['scheme'] ?? '') !== 'https' ||
+        isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['query']) || isset($parsed['fragment'])) {
+        return MAISON_DEFAULT_BASE_URL;
+    }
+    return rtrim($url, '/') . '/';
 }
 
 function db(): PDO

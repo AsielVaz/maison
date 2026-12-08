@@ -2,13 +2,15 @@
 
 Usa esta API para subir fotografías editadas desde Codex, Claude u otro cliente. Puedes guardar una foto en el portafolio del Estudio o entregarla en una galería privada existente.
 
-`POST http://localhost/maison/api/v1/fotos.php`
+**URL base** `https://maisonlapin.art/`
+
+**Carga de fotografías** `POST https://maisonlapin.art/api/v1/fotos.php`
 
 Envía una fotografía por solicitud con `multipart/form-data`. Usa `Authorization: Bearer <token>` y un encabezado `Idempotency-Key` con un UUID. El servidor conserva byte por byte el archivo que le envíes y genera versiones WebP de hasta 2560 y 900 px para el visor y la galería. Si editas una fotografía antes de enviarla, el original descargable será esa exportación. Conserva el archivo fuente por separado.
 
 ## Crear un token
 
-Desde la carpeta del proyecto con Laragon en marcha, elige el alcance que necesitas. Puedes usar `portfolio`, `private` o `both`. La creación muestra el token una sola vez.
+Ejecuta el comando en la carpeta de la instalación que atiende `maisonlapin.art`, con su base de datos configurada. Elige `portfolio`, `private` o `both`. La creación muestra el token una sola vez. El ejemplo usa la ruta de PHP de Laragon. En otro servidor, usa su comando `php`.
 
 ```powershell
 $php = 'C:/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe'
@@ -31,7 +33,7 @@ try {
 
 Para un encargo de entrega privada, usa el mismo método con el código de 10 caracteres y define `MAISON_GALLERY_CODE` en el entorno del agente. El ejemplo de carga privada de esta guía también permite introducir el código de forma oculta al ejecutarlo.
 
-Mantén el token y los códigos de galerías fuera del chat, los archivos del proyecto y los registros. Usa HTTPS fuera del equipo local y la URL del servidor autorizada por el usuario. Si el agente corre en otro equipo o en la nube, su `localhost` apunta a su propio entorno. Ejecuta la carga desde un entorno con acceso al servidor y a los archivos, o proporciona la URL HTTPS de la instalación. Para autorizar las cargas basta el token de esta API.
+Mantén el token y los códigos de galerías fuera del chat, los archivos del proyecto y los registros. Envía las credenciales únicamente a `https://maisonlapin.art/`. El agente necesita acceso a internet y a los archivos que va a subir.
 
 ## Campos de la solicitud
 
@@ -57,7 +59,7 @@ Sustituye las rutas de ejemplo por las exportaciones que quieras enviar. Genera 
 ### Guardar un borrador en el portafolio
 
 ```powershell
-$url = 'http://localhost/maison/api/v1/fotos.php'
+$url = 'https://maisonlapin.art/api/v1/fotos.php'
 $archivo = 'C:/Fotos/cauce-editada.jpg'
 $clave = [guid]::NewGuid().ToString()
 if ($env:MAISON_API_TOKEN -cnotmatch '^mlp_[a-f0-9]{64}$') {
@@ -84,7 +86,7 @@ $argumentos = @(
 ### Subir a una galería privada
 
 ```powershell
-$url = 'http://localhost/maison/api/v1/fotos.php'
+$url = 'https://maisonlapin.art/api/v1/fotos.php'
 $archivo = 'C:/Fotos/entrega-editada.jpg'
 $clave = [guid]::NewGuid().ToString()
 if ($env:MAISON_API_TOKEN -cnotmatch '^mlp_[a-f0-9]{64}$') {
@@ -167,7 +169,8 @@ Destino: [portfolio o private]
 Ficha de portafolio: [título por foto y datos confirmados]
 Publicar o destacar en portada: [solo si lo autorizo expresamente]
 Galería privada: [usar el código disponible en la variable MAISON_GALLERY_CODE]
-URL autorizada: [http://localhost/maison/api/v1/fotos.php o endpoint HTTPS de mi instalación]
+URL base de todas las APIs: https://maisonlapin.art/
+Endpoint para ambos destinos: https://maisonlapin.art/api/v1/fotos.php
 
 1. Revisa los archivos fuente. Aplica los ajustes solicitados en copias, conserva los
    fuentes y exporta versiones revisables de alta calidad. Verifica visualmente las
@@ -198,8 +201,8 @@ URL autorizada: [http://localhost/maison/api/v1/fotos.php o endpoint HTTPS de mi
 4. En PowerShell puedes usar curl.exe con --config - para recibir el encabezado
    de autorización y, si aplica, el código por stdin. Usa --form para adjuntar
    el archivo y --form-string para los demás campos. Mantén el token y el código
-   fuera de los argumentos del proceso, los mensajes y los registros. Usa HTTP
-   solo para localhost y HTTPS para una instalación remota autorizada.
+   fuera de los argumentos del proceso, los mensajes y los registros. Usa HTTPS
+   y envía el token y el código únicamente a maisonlapin.art.
 
 5. Ejecuta las cargas autorizadas si el entorno puede conectar con el servidor
    y tiene acceso a los archivos y al token. Comprueba cada respuesta JSON.
