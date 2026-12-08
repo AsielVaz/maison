@@ -101,7 +101,7 @@ main:focus { outline: none; }
     inline-size: 100%;
     block-size: 100%;
 }
-.delivery-entry-image img { z-index: -2; object-fit: cover; object-position: 51% 54%; }
+.delivery-entry-image img { z-index: -2; object-fit: cover; object-position: center; }
 .delivery-entry-image::after {
     z-index: -1;
     content: "";
@@ -254,12 +254,18 @@ main:focus { outline: none; }
 }
 .delivery-photo-tools a:hover { text-decoration-thickness: .14em; }
 .delivery-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --delivery-columns: 3;
+    --delivery-column-gap: clamp(.65rem, 1.5vw, 1.5rem);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: start;
-    gap: clamp(1.25rem, 3.5vw, 3.6rem) clamp(.65rem, 1.5vw, 1.5rem);
+    gap: clamp(1.25rem, 3.5vw, 3.6rem) var(--delivery-column-gap);
 }
-.delivery-photo { min-inline-size: 0; }
+.delivery-photo {
+    flex: 0 0 calc((100% + var(--delivery-column-gap)) / var(--delivery-columns) - var(--delivery-column-gap));
+    min-inline-size: 0;
+}
 .delivery-photo-open {
     display: block;
     position: relative;
@@ -273,6 +279,7 @@ main:focus { outline: none; }
     inline-size: 100%;
     block-size: 100%;
     object-fit: contain;
+    object-position: center;
 }
 .delivery-photo-open .photo-backdrop {
     object-fit: cover;
@@ -434,6 +441,7 @@ main:focus { outline: none; }
     inline-size: 100%;
     block-size: 100%;
     object-fit: contain;
+    object-position: center;
     opacity: 0;
 }
 .delivery-viewer.has-photo .delivery-viewer-image { opacity: 1; }
@@ -462,7 +470,6 @@ main:focus { outline: none; }
         grid-template-rows: auto minmax(12rem, 1fr);
     }
     .delivery-entry-image { grid-row: 2; }
-    .delivery-entry-image img { object-position: 51% 61%; }
     .delivery-entry-image::after {
         background: linear-gradient(0deg, rgb(16 17 15 / .86), transparent 32%),
                     linear-gradient(180deg, rgb(16 17 15 / .55), transparent 38%);
@@ -474,7 +481,7 @@ main:focus { outline: none; }
     }
     .delivery-intro-actions { justify-items: start; }
     .delivery-zip-note { text-align: start; }
-    .delivery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .delivery-grid { --delivery-columns: 2; }
 }
 
 @media (max-width: 510px) {
@@ -482,7 +489,7 @@ main:focus { outline: none; }
     .delivery-brand img { inline-size: 36px; block-size: 36px; }
     .delivery-header .delivery-text-button { font-size: .8125rem; }
     .delivery-entry h1, .delivery-intro h1 { font-size: clamp(3.15rem, 12.4vw, 4.5rem); }
-    .delivery-grid { grid-template-columns: minmax(0, 1fr); }
+    .delivery-grid { --delivery-columns: 1; }
     .delivery-viewer { --delivery-photo-limit: max(9rem, min(52dvh, calc(100dvh - 11rem))); }
     .delivery-viewer-footer { padding-block: .25rem; }
     .delivery-viewer-controls { inline-size: 100%; justify-content: space-between; }

@@ -142,7 +142,7 @@ $navigation = ['#inicio' => 'Inicio', 'galeria.php' => 'Portafolio', '#proyectos
 
     <main>
         <section class="opening" id="inicio" tabindex="-1" aria-labelledby="opening-title">
-            <img class="opening-image<?= $cover['web'] === 'assets/demo-couverture.webp' ? ' opening-image-demo' : '' ?>" src="<?= h($cover['web']) ?>"
+            <img class="opening-image" src="<?= h($cover['web']) ?>"
                  <?php if ($cover['web_width'] > $cover['thumb_width']): ?>
                      srcset="<?= h($cover['thumb']) ?> <?= (int) $cover['thumb_width'] ?>w, <?= h($cover['web']) ?> <?= (int) $cover['web_width'] ?>w"
                      sizes="<?= $cover['web'] === 'assets/demo-couverture.webp' ? '(max-aspect-ratio: 4/3) max(100vw, 122svh), 100vw' : '100vw' ?>"
@@ -176,7 +176,7 @@ $navigation = ['#inicio' => 'Inicio', 'galeria.php' => 'Portafolio', '#proyectos
             </div>
         </section>
 
-        <section class="portfolio" id="obra" tabindex="-1" aria-labelledby="portfolio-title">
+        <section class="portfolio home-portfolio" id="obra" tabindex="-1" aria-labelledby="portfolio-title">
             <div class="site-shell">
                 <div class="portfolio-intro">
                     <h2 class="edition-title" id="portfolio-title">Portafolio</h2>

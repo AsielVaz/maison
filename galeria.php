@@ -9,7 +9,6 @@ header('Cache-Control: no-cache');
 $catalog = portfolio_page($_GET['pagina'] ?? 1, $_GET['categoria'] ?? '');
 $pageSize = $catalog['page_size'];
 $selection = $catalog['photos'];
-$showWorkBackdrop = true;
 $collectionCount = count($selection);
 $page = $catalog['page'];
 $pageCount = $catalog['page_count'];
