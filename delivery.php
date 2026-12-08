@@ -206,12 +206,12 @@ function delivery_gallery_code(array $gallery): string
     $sealed = base64_decode((string) ($gallery['code_cipher'] ?? ''), true);
     $offset = SODIUM_CRYPTO_SECRETBOX_NONCEBYTES;
     if ($sealed === false || strlen($sealed) !== $offset + SODIUM_CRYPTO_SECRETBOX_MACBYTES + 10) {
-        throw new RuntimeException('No se pudo leer el código de la galería.');
+        throw new RuntimeException('El código cifrado de esta galería tiene un formato inválido.');
     }
     $code = sodium_crypto_secretbox_open(substr($sealed, $offset), substr($sealed, 0, $offset), $key);
     if ($code === false || delivery_normalize_code($code) !== $code ||
         !hash_equals($gallery['code_digest'], delivery_code_digest($code))) {
-        throw new RuntimeException('No se pudo leer el código de la galería.');
+        throw new RuntimeException('No se pudo descifrar el código de la galería. Revisa que MAISON_DELIVERY_KEY o delivery.key corresponda a la clave original.');
     }
     return $code;
 }

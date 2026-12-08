@@ -92,6 +92,7 @@ $clients = $galleries = $photos = $videos = [];
 $errors = [];
 $photoErrors = [];
 $videoError = '';
+$accessError = '';
 $code = '';
 $ready = true;
 
@@ -106,7 +107,8 @@ try {
     }
 
     if ($method === 'POST') {
-        $postLimit = ini_parse_quantity((string) ini_get('post_max_size'));
+        $postLimit = $_POST === [] && function_exists('ini_parse_quantity')
+            ? ini_parse_quantity((string) ini_get('post_max_size')) : 0;
         if ($_POST === [] && $postLimit > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $postLimit) {
             http_response_code(413);
             $errors[] = 'La subida supera el límite del servidor. Envía menos fotos por lote.';
@@ -253,6 +255,9 @@ try {
                         if ($gallery === null || $galleryId !== clients_int($_POST, 'gallery_id')) {
                             throw new InvalidArgumentException('Vuelve a abrir la galería antes de cambiar su acceso.');
                         }
+                        if ($action !== 'deactivate') {
+                            delivery_gallery_code($gallery);
+                        }
                         if ($action === 'rotate') {
                             delivery_rotate_code($database, $galleryId);
                             $notice = 'Se generó un código nuevo. Comparte el nuevo código con tu cliente.';
@@ -274,6 +279,20 @@ try {
                 } else {
                     $errors[] = $exception->getMessage();
                 }
+            } catch (Throwable $exception) {
+                http_response_code(503);
+                error_log('Maison Lapin delivery action ' . $action . ': ' . $exception::class . ' ' . $exception->getCode());
+                $message = match ($action) {
+                    'create_client' => 'No se pudo registrar el cliente.',
+                    'create_gallery' => 'No se pudo crear la galería.',
+                    'lookup' => 'No se pudo buscar la galería por código.',
+                    'upload' => 'No se pudieron subir las fotografías.',
+                    'delete_client', 'delete_gallery' => 'No se pudo completar la eliminación.',
+                    'activate', 'deactivate', 'rotate' => 'No se pudo cambiar el acceso a la galería.',
+                    'add_video', 'remove_video' => 'No se pudieron guardar los cambios en los videos.',
+                    default => 'No se pudo completar la operación.',
+                };
+                $errors[] = $message . "\n" . studio_error_details($exception);
             }
         }
     } elseif (!in_array($method, ['GET', 'HEAD'], true)) {
@@ -283,9 +302,14 @@ try {
     }
 
     if ($gallery !== null) {
-        $code = delivery_gallery_code($gallery);
         $photos = delivery_photos($database, $galleryId);
         $videos = delivery_videos($database, $galleryId);
+        try {
+            $code = delivery_gallery_code($gallery);
+        } catch (Throwable $exception) {
+            error_log('Maison Lapin delivery code display: ' . $exception::class . ' ' . $exception->getCode());
+            $accessError = "No se pudo mostrar el código de acceso.\n" . studio_error_details($exception);
+        }
     } elseif ($client !== null) {
         $query = $database->prepare(
             'SELECT id, title, active,
@@ -305,11 +329,7 @@ try {
     error_log('Maison Lapin delivery administration: ' . $exception::class . ' ' . $exception->getCode());
     http_response_code(503);
     $ready = false;
-    $errors[] = match (true) {
-        $validCsrf && $action === 'upload' => "No se pudo acceder a la galería para guardar las fotografías.\n" . studio_error_details($exception),
-        $validCsrf && $removingRecord => "No se pudo completar la eliminación.\n" . studio_error_details($exception),
-        default => 'Las entregas no están disponibles. Verifica que MySQL esté en ejecución y que se haya preparado el Estudio.',
-    };
+    $errors[] = "No se pudo cargar Clientes y entregas.\n" . studio_error_details($exception);
 }
 
 $photoFlash = $ready && $gallery !== null && ($flash['section'] ?? '') === 'fotografias' ? $flash : [];
@@ -391,28 +411,36 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                         <?= $gallery['active'] ? 'Activo' : 'Borrador' ?>
                     </span>
                 </div>
-                <p>Comparte el código con tu cliente. Podrá utilizarlo en <a href="entrega.php">Entregas de clientes</a>.</p>
-                <div class="clients-code-row">
-                    <code id="delivery-code"><?= h($code) ?></code>
-                    <button type="button" class="clients-secondary" data-copy-code hidden>Copiar código</button>
-                </div>
-                <p class="clients-subtle" role="status" data-copy-status></p>
-                <form method="post" action="clientes.php?galeria=<?= $galleryId ?>#acceso">
-                    <input type="hidden" name="csrf" value="<?= h($token) ?>">
-                    <input type="hidden" name="action" value="<?= $gallery['active'] ? 'deactivate' : 'activate' ?>">
-                    <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
-                    <button class="studio-button" type="submit"><?= $gallery['active'] ? 'Desactivar acceso' : 'Activar acceso' ?></button>
-                </form>
-                <details class="clients-rotate">
-                    <summary>Cambiar código</summary>
-                    <p>El código actual dejará de funcionar y se cerrarán los accesos abiertos a esta galería.</p>
+                <?php if ($accessError !== ''): ?>
+                    <p class="studio-notice studio-error studio-diagnostic" role="alert"><?= h($accessError) ?></p>
+                <?php else: ?>
+                    <p>Comparte el código con tu cliente. Podrá utilizarlo en <a href="entrega.php">Entregas de clientes</a>.</p>
+                    <div class="clients-code-row">
+                        <code id="delivery-code"><?= h($code) ?></code>
+                        <button type="button" class="clients-secondary" data-copy-code hidden>Copiar código</button>
+                    </div>
+                    <p class="clients-subtle" role="status" data-copy-status></p>
+                <?php endif; ?>
+                <?php if ($accessError === '' || $gallery['active']): ?>
                     <form method="post" action="clientes.php?galeria=<?= $galleryId ?>#acceso">
                         <input type="hidden" name="csrf" value="<?= h($token) ?>">
-                        <input type="hidden" name="action" value="rotate">
+                        <input type="hidden" name="action" value="<?= $gallery['active'] ? 'deactivate' : 'activate' ?>">
                         <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
-                        <button class="clients-secondary" type="submit">Generar otro código</button>
+                        <button class="studio-button" type="submit"><?= $gallery['active'] ? 'Desactivar acceso' : 'Activar acceso' ?></button>
                     </form>
-                </details>
+                <?php endif; ?>
+                <?php if ($accessError === ''): ?>
+                    <details class="clients-rotate">
+                        <summary>Cambiar código</summary>
+                        <p>El código actual dejará de funcionar y se cerrarán los accesos abiertos a esta galería.</p>
+                        <form method="post" action="clientes.php?galeria=<?= $galleryId ?>#acceso">
+                            <input type="hidden" name="csrf" value="<?= h($token) ?>">
+                            <input type="hidden" name="action" value="rotate">
+                            <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
+                            <button class="clients-secondary" type="submit">Generar otro código</button>
+                        </form>
+                    </details>
+                <?php endif; ?>
                 <details id="eliminar" class="studio-remove clients-record-remove"<?= $showRemoveForm ? ' open' : '' ?>>
                     <summary>Eliminar galería</summary>
                     <form method="post" action="clientes.php?galeria=<?= $galleryId ?>">
