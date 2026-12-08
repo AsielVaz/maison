@@ -12,9 +12,9 @@ Casa de fotografía de autor, bodas, retratos, editoriales y narrativa cinematog
 2. En una instalación nueva, copia `.env.example` como `.env` en la raíz del proyecto. Configura las credenciales de MySQL, `MAISON_STORAGE_DIR`, `MAISON_BASE_URL` y `MAISON_CONTACT_EMAIL`. Apache bloquea el acceso web a estos archivos y Git excluye el `.env` real.
 3. Define `MAISON_STUDIO_PASSWORD` en `.env` y abre el sitio. Maison Lapin crea las tablas que falten al conectarse por primera vez. La base debe existir y, si aún está vacía, el usuario de MySQL necesita permiso para crear tablas. Entra en `studio.php` con la contraseña que configuraste. Los cambios de contraseña se aplican al siguiente inicio de sesión.
 
-Puedes dejar `MAISON_STORAGE_DIR` vacía para usar la ubicación privada predeterminada o configurarla con una ruta absoluta fuera de la raíz pública. Su carpeta contenedora debe existir y ser accesible para PHP. En la instalación local, la carpeta privada es `C:/laragon/data/maison-photos`.
+`MAISON_STORAGE_DIR=img` guarda las fotos dentro del proyecto. También puedes usar la ruta absoluta de esa carpeta, por ejemplo `/home/mi-cuenta/public_html/mas/img`. El proyecto configura el bloqueo de acceso directo con `.htaccess`. Publica los archivos `.htaccess` y usa Apache o LiteSpeed con esa configuración activa para el almacenamiento integrado.
 
-En un hosting con la web en `/home/mi-cuenta/public_html`, el valor vacío usa `/home/mi-cuenta/maison-photos` en una instalación nueva. Si ya tienes fotos o entregas, conserva la ruta del archivo privado existente y usa el nombre real de tu cuenta del servidor.
+Para usar almacenamiento externo, configura una ruta absoluta fuera de la raíz pública o deja `MAISON_STORAGE_DIR` vacía para elegir una ruta privada predeterminada. La carpeta contenedora debe existir y PHP necesita permiso de escritura. Si ya tienes un archivo de fotos o entregas, conserva su ubicación o traslada sus archivos a la ruta que configures.
 
 PHP da prioridad a las variables del proceso, después a `.env`, a `config.local.php` si está presente y finalmente a los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. El Estudio acepta contraseñas de 12 a 72 bytes en `MAISON_STUDIO_PASSWORD`. Las instalaciones anteriores conservan acceso con su hash privado si la variable está vacía. Los campos comentados de token y código en la plantilla sirven de referencia para el entorno del agente que hará la carga.
 
@@ -44,7 +44,7 @@ Comparte la dirección del [acceso a galerías privadas](http://localhost/maison
 
 En la ficha de una entrega, usa **Videos** para vincular un archivo de Google Drive con su título. La galería ofrece un reproductor en la misma página y un acceso directo a Drive. El cliente necesita permiso de visualización en Drive y puede tener que iniciar sesión si compartiste el archivo con su cuenta. Los videos se mantienen en Drive. El ZIP contiene los archivos originales de las fotografías.
 
-PHP requiere Sodium para cifrar los códigos. Puedes definir `MAISON_DELIVERY_KEY` con una clave de 32 bytes codificada en Base64. Con el campo vacío, una instalación nueva genera `delivery.key` en el directorio privado al usar las entregas por primera vez. Al trasladar galerías existentes, usa su clave original en `.env` o conserva el mismo `delivery.key` junto con el archivo privado. Los originales se sirven mediante `entrega-archivo.php` desde fuera del directorio público.
+PHP requiere Sodium para cifrar los códigos. Puedes definir `MAISON_DELIVERY_KEY` con una clave de 32 bytes codificada en Base64. Con el campo vacío, una instalación nueva genera `delivery.key` en el directorio privado al usar las entregas por primera vez. Al trasladar galerías existentes, usa su clave original en `.env` o conserva el mismo `delivery.key` junto con el archivo privado. Los originales se sirven mediante `entrega-archivo.php` tras comprobar el acceso a la galería.
 
 ## Reconstrucción local
 

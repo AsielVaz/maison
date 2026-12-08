@@ -200,19 +200,64 @@ function storage_default_dir(array $publicRoots): string
     return dirname($root) . '/maison-photos';
 }
 
+function storage_protect_project_img(string $directory): void
+{
+    if (PHP_SAPI !== 'cli' &&
+        !preg_match('/Apache|LiteSpeed/i', $_SERVER['SERVER_SOFTWARE'] ?? '')) {
+        throw new RuntimeException('Para guardar dentro de img, usa Apache o LiteSpeed con .htaccess activo.');
+    }
+    if (!is_dir($directory) && !@mkdir($directory, 0700) && !is_dir($directory)) {
+        throw new RuntimeException('No se pudo crear la carpeta privada img.');
+    }
+
+    $guard = $directory . '/.htaccess';
+    $policy = 'Require all denied';
+    if (is_link($guard) || (file_exists($guard) && !is_file($guard))) {
+        throw new RuntimeException('Revisa la protección .htaccess de la carpeta img.');
+    }
+    $existing = is_file($guard) ? @file_get_contents($guard) : null;
+    if (is_string($existing) && trim($existing) === $policy) {
+        return;
+    }
+    if ($existing !== null && $existing !== '') {
+        throw new RuntimeException('Configura .htaccess dentro de img con Require all denied.');
+    }
+
+    $file = @fopen($guard, 'c+b');
+    if ($file === false) {
+        throw new RuntimeException('No se pudo proteger la carpeta img con .htaccess.');
+    }
+    try {
+        if (!flock($file, LOCK_EX)) {
+            throw new RuntimeException('No se pudo asegurar la protección de la carpeta img.');
+        }
+        $current = stream_get_contents($file);
+        if ($current === '' && fwrite($file, $policy . "\n") === strlen($policy) + 1 && fflush($file)) {
+            return;
+        }
+        if (!is_string($current) || trim($current) !== $policy) {
+            throw new RuntimeException('Configura .htaccess dentro de img con Require all denied.');
+        }
+    } finally {
+        fclose($file);
+    }
+}
+
 function storage_dir(): string
 {
     $publicRoots = storage_public_roots();
     $configured = (string) app_config()['storage_dir'];
     if (trim($configured) === '') {
         $configured = storage_default_dir($publicRoots);
+    } elseif (trim($configured) === 'img') {
+        $configured = __DIR__ . '/img';
     }
     $configured = rtrim(str_replace('\\', '/', $configured), '/');
     $name = basename($configured);
 
     $absolute = PHP_OS_FAMILY === 'Windows' ? '~\A(?:[A-Za-z]:)?/~' : '~\A/~';
     if (!preg_match($absolute, $configured) || $name === '' || $name === '.' || $name === '..' || str_contains($configured, "\0")) {
-        throw new RuntimeException('MAISON_STORAGE_DIR debe ser una ruta absoluta del servidor. Déjala vacía para usar la ruta predeterminada.');
+        throw new RuntimeException('MAISON_STORAGE_DIR debe ser img o una ruta absoluta del servidor.');
     }
 
     $parent = realpath(dirname($configured));
@@ -229,7 +274,11 @@ function storage_dir(): string
     $directory = rtrim(str_replace('\\', '/', $directory), '/');
     foreach ($publicRoots as $publicRoot) {
         if (storage_path_is_within($directory, $publicRoot)) {
-            throw new RuntimeException('El archivo privado debe estar fuera de la carpeta pública.');
+            if (strcasecmp(basename($directory), 'img') !== 0 || !storage_path_is_within($directory, __DIR__)) {
+                throw new RuntimeException('Usa una carpeta img protegida dentro del proyecto o una ruta fuera de la carpeta pública.');
+            }
+            storage_protect_project_img($directory);
+            break;
         }
     }
 
