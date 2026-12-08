@@ -139,21 +139,104 @@ function store_photo(array $upload): array
     ];
 }
 
-function discard_photo(string $filename): void
+function delete_stored_photo(PDO $database, int $photoId, ?int $galleryId = null): bool
+{
+    if ($galleryId === null) {
+        $selectSql = 'SELECT filename FROM photos WHERE id = ? FOR UPDATE';
+        $deleteSql = 'DELETE FROM photos WHERE id = ?';
+        $parameters = [$photoId];
+    } else {
+        $selectSql = 'SELECT filename FROM delivery_photos WHERE id = ? AND gallery_id = ? FOR UPDATE';
+        $deleteSql = 'DELETE FROM delivery_photos WHERE id = ? AND gallery_id = ?';
+        $parameters = [$photoId, $galleryId];
+    }
+
+    if (!$database->beginTransaction()) {
+        throw new RuntimeException('No se pudo iniciar la eliminación de la fotografía.');
+    }
+    try {
+        $select = $database->prepare($selectSql);
+        $select->execute($parameters);
+        $filename = $select->fetchColumn();
+        if (!is_string($filename)) {
+            throw new InvalidArgumentException('No se encontró la fotografía.');
+        }
+
+        $delete = $database->prepare($deleteSql);
+        $delete->execute($parameters);
+        if ($delete->rowCount() !== 1 || !$database->commit()) {
+            throw new RuntimeException('No se pudo retirar la fotografía.');
+        }
+    } catch (Throwable $error) {
+        if ($database->inTransaction()) {
+            $database->rollBack();
+        }
+        throw $error;
+    }
+
+    $cleaned = discard_photo($filename);
+    if (!$cleaned) {
+        $storageId = preg_match('/\A[a-f0-9]{32}\z/', $filename) ? $filename : 'inválido';
+        error_log('Maison Lapin: quedaron archivos pendientes al retirar la fotografía ' . $photoId
+            . ' (archivo privado: ' . $storageId . ').');
+    }
+    return $cleaned;
+}
+
+function discard_photo(string $filename): bool
 {
     if (!preg_match('/\A[a-f0-9]{32}\z/', $filename)) {
-        return;
+        return false;
     }
-    $folder = storage_dir() . DIRECTORY_SEPARATOR . $filename;
-    foreach (['original', 'web.webp', 'thumb.webp', 'web.jpg', 'thumb.jpg', 'web.png', 'thumb.png'] as $name) {
-        $path = $folder . DIRECTORY_SEPARATOR . $name;
-        if (is_file($path)) {
-            @unlink($path);
+
+    clearstatcache(true);
+    try {
+        $storage = storage_dir();
+    } catch (RuntimeException) {
+        return false;
+    }
+
+    $folder = $storage . '/' . $filename;
+    if (is_link($folder)) {
+        return false;
+    }
+    if (!file_exists($folder)) {
+        $parent = file_exists($storage) ? $storage : dirname($storage);
+        return photo_directory_is_searchable($parent);
+    }
+    if (!photo_directory_is_searchable($folder) || !photo_path_is_direct($folder)) {
+        return false;
+    }
+
+    $cleaned = true;
+    $photoFiles = [
+        'original',
+        'web.webp', 'thumb.webp', 'web.jpg', 'thumb.jpg',
+        'web.png', 'thumb.png', 'web.avif', 'thumb.avif',
+    ];
+    foreach ($photoFiles as $name) {
+        $path = $folder . '/' . $name;
+        if (is_link($path)) {
+            $cleaned = false;
+        } elseif (file_exists($path) && (!is_file($path) || !photo_path_is_direct($path) || !@unlink($path))) {
+            $cleaned = false;
         }
     }
-    if (is_dir($folder)) {
+    if ($cleaned) {
         @rmdir($folder);
     }
+    return $cleaned;
+}
+
+function photo_directory_is_searchable(string $path): bool
+{
+    return is_dir($path) && is_readable($path) && (PHP_OS_FAMILY === 'Windows' || is_executable($path));
+}
+
+function photo_path_is_direct(string $path): bool
+{
+    $resolved = realpath($path);
+    return $resolved !== false && storage_path_is_within($resolved, $path) && storage_path_is_within($path, $resolved);
 }
 
 function check_photo_dimensions(int $width, int $height, int $decoderBytesPerPixel): void

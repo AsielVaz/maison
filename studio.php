@@ -89,9 +89,10 @@ $authenticated = ($_SESSION['studio_authenticated'] ?? false) === true;
 $_SESSION['studio_csrf'] ??= bin2hex(random_bytes(32));
 $token = $_SESSION['studio_csrf'];
 $flash = $_SESSION['studio_flash'] ?? '';
-unset($_SESSION['studio_flash']);
+$flashError = $_SESSION['studio_flash_error'] ?? '';
+unset($_SESSION['studio_flash'], $_SESSION['studio_flash_error']);
 
-$errors = [];
+$errors = $flashError === '' ? [] : [$flashError];
 $records = [];
 $categories = [];
 $selected = null;
@@ -187,6 +188,28 @@ if ($authenticated) {
                 $errors[] = "No se pudo guardar la fotografía.\n" . studio_error_details($exception);
             }
         }
+        if ($action === 'delete_photo') {
+            $submittedId = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            try {
+                if (!is_int($submittedId) || $submittedId !== $editId) {
+                    throw new InvalidArgumentException('Vuelve a abrir la fotografía antes de eliminarla.');
+                }
+                $filesRemoved = delete_stored_photo($connection, $submittedId);
+                if ($filesRemoved) {
+                    $_SESSION['studio_flash'] = 'La fotografía se eliminó del portafolio.';
+                } else {
+                    $_SESSION['studio_flash_error'] = 'La fotografía se retiró del portafolio. Quedaron archivos pendientes en el almacenamiento.';
+                }
+                studio_redirect('studio.php?page=' . $pageNumber . '#editor');
+            } catch (InvalidArgumentException $exception) {
+                http_response_code(422);
+                $errors[] = $exception->getMessage();
+            } catch (Throwable $exception) {
+                http_response_code(500);
+                error_log('Maison Lapin studio delete failed: ' . $exception::class . ' ' . $exception->getCode());
+                $errors[] = "No se pudo eliminar la fotografía.\n" . studio_error_details($exception);
+            }
+        }
 
         if ($editId > 0) {
             $find = $connection->prepare('SELECT * FROM photos WHERE id = ?');
@@ -212,9 +235,11 @@ if ($authenticated) {
     } catch (Throwable $exception) {
         http_response_code(503);
         error_log('Maison Lapin studio unavailable: ' . $exception::class . ' ' . $exception->getCode());
-        $errors[] = $action === 'save'
-            ? "No se pudo acceder al archivo para guardar la fotografía.\n" . studio_error_details($exception)
-            : 'El archivo no está disponible. Revisa que MySQL esté activo y vuelve a cargar la página.';
+        $errors[] = match ($action) {
+            'save' => "No se pudo acceder al archivo para guardar la fotografía.\n" . studio_error_details($exception),
+            'delete_photo' => "No se pudo acceder al archivo para eliminar la fotografía.\n" . studio_error_details($exception),
+            default => 'El archivo no está disponible. Revisa que MySQL esté activo y vuelve a cargar la página.',
+        };
     }
 }
 
@@ -297,22 +322,34 @@ $formFeatured = (bool) ($values['featured'] ?? false);
                         <p class="studio-notice studio-error studio-diagnostic" role="alert"><?= h($error) ?></p>
                     <?php endforeach; ?>
 
+                    <?php if ($isEditing): ?>
+                        <figure class="studio-current">
+                            <img src="photo.php?id=<?= (int) $selected['id'] ?>&amp;size=thumb"
+                                 alt="<?= h($selected['alt_text'] ?: $selected['title']) ?>">
+                            <figcaption>
+                                <span>Original · <?= studio_bytes((int) $selected['original_bytes']) ?></span>
+                                <span><?= h(strtoupper($selected['web_ext'])) ?> · <?= studio_bytes((int) $selected['web_bytes']) ?> · <?= (int) $selected['web_width'] ?> × <?= (int) $selected['web_height'] ?> px</span>
+                            </figcaption>
+                        </figure>
+                        <details class="studio-remove">
+                            <summary>Eliminar fotografía</summary>
+                            <form action="studio.php?edit=<?= (int) $selected['id'] ?>&amp;page=<?= $pageNumber ?>#editor" method="post">
+                                <input type="hidden" name="csrf" value="<?= h($token) ?>">
+                                <input type="hidden" name="action" value="delete_photo">
+                                <input type="hidden" name="id" value="<?= (int) $selected['id'] ?>">
+                                <p>Se borrarán «<?= h($selected['title']) ?>» y sus archivos, incluido el original.</p>
+                                <button class="studio-remove-submit" type="submit">Confirmar eliminación</button>
+                            </form>
+                        </details>
+                    <?php endif; ?>
+
                     <form action="studio.php<?= $isEditing ? '?edit=' . (int) $selected['id'] : '' ?>#editor" method="post"
                           enctype="multipart/form-data" class="studio-edit-form" data-photo-form>
                         <input type="hidden" name="csrf" value="<?= h($token) ?>">
                         <input type="hidden" name="action" value="save">
                         <input type="hidden" name="id" value="<?= $isEditing ? (int) $selected['id'] : 0 ?>">
 
-                        <?php if ($isEditing): ?>
-                            <figure class="studio-current">
-                                <img src="photo.php?id=<?= (int) $selected['id'] ?>&amp;size=thumb"
-                                     alt="<?= h($selected['alt_text'] ?: $selected['title']) ?>">
-                                <figcaption>
-                                    <span>Original · <?= studio_bytes((int) $selected['original_bytes']) ?></span>
-                                    <span><?= h(strtoupper($selected['web_ext'])) ?> · <?= studio_bytes((int) $selected['web_bytes']) ?> · <?= (int) $selected['web_width'] ?> × <?= (int) $selected['web_height'] ?> px</span>
-                                </figcaption>
-                            </figure>
-                        <?php else: ?>
+                        <?php if (!$isEditing): ?>
                             <div class="studio-upload" data-drop-area>
                                 <input id="studio-photo" type="file" name="photo" class="visually-hidden"
                                        accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif"

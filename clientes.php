@@ -86,6 +86,7 @@ $videoTitle = $driveUrl = '';
 $client = $gallery = null;
 $clients = $galleries = $photos = $videos = [];
 $errors = [];
+$photoErrors = [];
 $videoError = '';
 $code = '';
 $ready = true;
@@ -107,7 +108,12 @@ try {
             $errors[] = 'La subida supera el límite del servidor. Envía menos fotos por lote.';
         } elseif (!hash_equals($token, clients_text($_POST, 'csrf'))) {
             http_response_code(403);
-            $errors[] = 'El formulario caducó. Vuelve a abrir la página e inténtalo de nuevo.';
+            $message = 'El formulario caducó. Vuelve a abrir la página e inténtalo de nuevo.';
+            if ($gallery !== null && clients_text($_POST, 'action') === 'delete_photo') {
+                $photoErrors[] = $message;
+            } else {
+                $errors[] = $message;
+            }
         } else {
             try {
                 $action = clients_text($_POST, 'action');
@@ -167,6 +173,33 @@ try {
                             'errors' => $failed,
                             'section' => 'fotografias',
                         ];
+                        clients_redirect('clientes.php?galeria=' . $galleryId . '#fotografias');
+
+                    case 'delete_photo':
+                        if ($gallery === null) {
+                            throw new InvalidArgumentException('Vuelve a abrir la galería antes de eliminar fotografías.');
+                        }
+                        $notice = ['section' => 'fotografias'];
+                        try {
+                            if ($galleryId !== clients_int($_POST, 'gallery_id')) {
+                                throw new InvalidArgumentException('Vuelve a abrir la galería antes de eliminar fotografías.');
+                            }
+                            $photoId = clients_int($_POST, 'photo_id');
+                            if ($photoId === 0) {
+                                throw new InvalidArgumentException('Selecciona una fotografía de esta galería.');
+                            }
+                            $cleaned = delete_stored_photo($database, $photoId, $galleryId);
+                            $notice['success'] = 'Se eliminó la fotografía de la galería.';
+                            if (!$cleaned) {
+                                $notice['errors'] = ['Quedaron archivos pendientes de limpieza en el almacenamiento privado.'];
+                            }
+                        } catch (InvalidArgumentException $exception) {
+                            $notice['errors'] = [$exception->getMessage()];
+                        } catch (Throwable $exception) {
+                            error_log('Maison Lapin delivery photo delete: ' . $exception::class . ' ' . $exception->getCode());
+                            $notice['errors'] = ["No se pudo eliminar la fotografía.\n" . studio_error_details($exception)];
+                        }
+                        $_SESSION['clients_flash'] = $notice;
                         clients_redirect('clientes.php?galeria=' . $galleryId . '#fotografias');
 
                     case 'add_video':
@@ -252,6 +285,7 @@ $photoFlash = $ready && $gallery !== null && ($flash['section'] ?? '') === 'foto
 if ($photoFlash === []) {
     $errors = array_merge($errors, $flash['errors'] ?? []);
 }
+$photoErrors = array_merge($photoErrors, $photoFlash['errors'] ?? []);
 $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
 ?>
 <!doctype html>
@@ -359,9 +393,9 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                     <?php if (($photoFlash['success'] ?? '') !== ''): ?>
                         <p class="studio-notice studio-success" role="status"><?= h($photoFlash['success']) ?></p>
                     <?php endif; ?>
-                    <?php if (($photoFlash['errors'] ?? []) !== []): ?>
+                    <?php if ($photoErrors !== []): ?>
                         <div class="studio-notice studio-error" role="alert">
-                            <ul><?php foreach ($photoFlash['errors'] as $error): ?><li class="studio-diagnostic"><?= h($error) ?></li><?php endforeach; ?></ul>
+                            <ul><?php foreach ($photoErrors as $error): ?><li class="studio-diagnostic"><?= h($error) ?></li><?php endforeach; ?></ul>
                         </div>
                     <?php endif; ?>
                     <form class="clients-form clients-upload" action="clientes.php?galeria=<?= $galleryId ?>#fotografias" method="post"
@@ -385,7 +419,10 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                     <?php else: ?>
                         <ul class="clients-photos">
                             <?php foreach ($photos as $photo): ?>
-                                <?php $media = 'entrega-archivo.php?id=' . (int) $photo['id'] . '&estudio=1&size='; ?>
+                                <?php
+                                    $photoId = (int) $photo['id'];
+                                    $media = 'entrega-archivo.php?id=' . $photoId . '&estudio=1&size=';
+                                ?>
                                 <li>
                                     <a class="clients-thumbnail" href="<?= h($media . 'web') ?>" aria-label="Ver <?= h($photo['original_name']) ?>">
                                         <img src="<?= h($media . 'thumb') ?>" alt="" width="<?= (int) $photo['thumb_width'] ?>"
@@ -393,6 +430,17 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                                     </a>
                                     <p><?= h($photo['original_name']) ?></p>
                                     <a class="clients-download" href="<?= h($media . 'original') ?>" aria-label="Descargar original de <?= h($photo['original_name']) ?>">Descargar original</a>
+                                    <details class="studio-remove">
+                                        <summary>Eliminar fotografía<span class="visually-hidden"> <?= h($photo['original_name']) ?></span></summary>
+                                        <form method="post" action="clientes.php?galeria=<?= $galleryId ?>#fotografias">
+                                            <p id="remove-photo-note-<?= $photoId ?>">Se eliminarán el original y sus versiones de la galería.</p>
+                                            <input type="hidden" name="csrf" value="<?= h($token) ?>">
+                                            <input type="hidden" name="action" value="delete_photo">
+                                            <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
+                                            <input type="hidden" name="photo_id" value="<?= $photoId ?>">
+                                            <button class="studio-remove-submit" type="submit" aria-describedby="remove-photo-note-<?= $photoId ?>">Confirmar eliminación</button>
+                                        </form>
+                                    </details>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
