@@ -1,0 +1,341 @@
+.ml-frame {
+    width: min(calc(100% - 2 * var(--gutter, 1.25rem)), 100rem);
+    margin-inline: auto;
+}
+
+.experiences, .maison-story, .booking, .ml-interlude, .ml-footer {
+    --ml-charcoal: #10110f;
+    --ml-paper: #f1ede4;
+    --ml-brass: #c3ab86;
+    --ml-green: #333c35;
+    --ml-dim: #cac5b8;
+    --ml-display: "Cormorant Garamond", Georgia, serif;
+    --ml-space: clamp(4.5rem, 9vw, 9rem);
+}
+
+.experiences, .maison-story, .booking {
+    padding-block: var(--ml-space);
+    scroll-margin-block-start: calc(var(--header, 4.75rem) + .25rem);
+}
+
+.experiences h2, .maison-story h2, .booking h2 {
+    font: 500 clamp(3.65rem, 7.5vw, 8.5rem)/.86 var(--ml-display);
+    letter-spacing: -.055em;
+}
+
+.experiences {
+    background: var(--ml-green);
+    color: var(--ml-paper);
+}
+
+.ml-section-header, .ml-booking-grid {
+    display: grid;
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+    align-items: end;
+    gap: 1.5rem clamp(2rem, 7vw, 7rem);
+}
+
+.ml-section-header {
+    margin-bottom: clamp(2.75rem, 5vw, 5rem);
+    padding-bottom: clamp(2rem, 4.2vw, 4rem);
+    border-bottom: 1px solid #757b6e;
+}
+
+.ml-section-header p, .ml-booking-copy p {
+    max-width: 32ch;
+    color: var(--ml-dim);
+    font-size: clamp(1rem, 1.45vw, 1.27rem);
+    line-height: 1.55;
+}
+
+.ml-experiences-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1.07fr) minmax(0, .93fr);
+    gap: clamp(2rem, 4vw, 4rem) clamp(2rem, 4.8vw, 4.75rem);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.ml-experience {
+    display: grid;
+    grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
+    align-items: center;
+    gap: 1rem clamp(1.15rem, 2.5vw, 2.5rem);
+}
+
+.ml-experience-image, .ml-maison-photo {
+    margin: 0;
+    overflow: hidden;
+    background: var(--ml-charcoal);
+}
+
+.ml-experience-image {
+    aspect-ratio: 1.2;
+    inline-size: 100%;
+    min-inline-size: 0;
+    align-self: start;
+}
+
+.ml-experience-image img, .ml-maison-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ml-experience h3 {
+    margin: 0 0 .54rem;
+    font: 500 clamp(1.8rem, 3vw, 3.45rem)/.98 var(--ml-display);
+    letter-spacing: -.035em;
+    text-wrap: balance;
+}
+
+.ml-experience p, .ml-image-note {
+    color: var(--ml-dim);
+    font-size: .95rem;
+    line-height: 1.55;
+}
+
+.ml-text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--ml-brass);
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .32em;
+}
+
+.ml-text-link:hover { color: var(--ml-paper); }
+.ml-text-link:focus-visible, .ml-footer a:focus-visible, .ml-contact-button:focus-visible {
+    outline: 2px solid var(--ml-brass);
+    outline-offset: 4px;
+}
+
+.ml-experience .ml-text-link { margin-top: .25rem; }
+.ml-image-note { margin-top: 2rem; }
+
+.maison-story {
+    background: var(--ml-paper);
+    color: var(--ml-charcoal);
+    color-scheme: light;
+}
+
+.ml-maison-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+    align-items: center;
+    gap: clamp(2rem, 8vw, 8.5rem);
+}
+
+.ml-maison-photo { aspect-ratio: 4 / 5; }
+.ml-maison-photo img { object-position: center 56%; }
+.ml-maison-copy { max-width: 38rem; }
+
+.ml-maison-copy > p {
+    max-width: 42ch;
+    margin: 1rem 0 0;
+    font-size: clamp(1rem, 1.45vw, 1.2rem);
+    line-height: 1.65;
+}
+
+.ml-maison-copy > .ml-maison-lead {
+    margin-top: clamp(1.5rem, 4vw, 3rem);
+    font: 500 clamp(1.85rem, 3.15vw, 3.75rem)/1 var(--ml-display);
+    letter-spacing: -.033em;
+}
+
+.ml-maison-copy blockquote {
+    max-width: 25ch;
+    margin: clamp(1.5rem, 4vw, 3rem) 0 0;
+    padding-left: 1.1rem;
+    border-left: 1px solid #777264;
+    font: italic 500 clamp(1.35rem, 2.2vw, 2rem)/1.24 var(--ml-display);
+}
+
+.ml-interlude {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-items: end;
+    min-height: clamp(25rem, 50vw, 50rem);
+    background: var(--ml-charcoal);
+    color: var(--ml-paper);
+}
+
+.ml-interlude img, .ml-interlude::after {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.ml-interlude img {
+    z-index: -2;
+    object-fit: cover;
+    object-position: center 57%;
+}
+
+.ml-interlude::after {
+    content: "";
+    z-index: -1;
+    background: linear-gradient(0deg, rgb(16 17 15 / .84), rgb(16 17 15 / .65) 44%, rgb(16 17 15 / .14) 100%);
+}
+
+.ml-interlude-inner { padding-block: clamp(3rem, 7vw, 7rem); }
+.ml-interlude h2 {
+    max-width: 15ch;
+    font: 500 clamp(3.75rem, 8.9vw, 10rem)/.86 var(--ml-display);
+    letter-spacing: -.048em;
+    text-wrap: balance;
+}
+
+.booking, .ml-footer {
+    background: var(--ml-charcoal);
+    color: var(--ml-paper);
+    color-scheme: dark;
+}
+
+.ml-booking-grid { align-items: start; }
+.booking h2 {
+    font-size: clamp(3.55rem, 6.3vw, 7.15rem);
+    text-wrap: balance;
+}
+.ml-booking-copy p { margin-top: 1.5rem; }
+.ml-contact-email { margin-top: .4rem; overflow-wrap: anywhere; }
+
+.ml-contact-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.45rem clamp(1rem, 3vw, 2.5rem);
+}
+
+.ml-form-field {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: .55rem;
+}
+
+.ml-form-wide { grid-column: 1 / -1; }
+
+.ml-form-field label {
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+.ml-form-field label span {
+    color: var(--ml-dim);
+    font-size: .875rem;
+    font-weight: 400;
+}
+
+.ml-form-field :is(input, select, textarea) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 3rem;
+    padding: .66rem .72rem;
+    border: 1px solid #797970;
+    border-radius: 0;
+    background: #1c1e19;
+    color: var(--ml-paper);
+    font: inherit;
+}
+
+.ml-form-field :is(input, select, textarea):hover { border-color: var(--ml-paper); }
+.ml-form-field :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--ml-brass);
+    outline-offset: 3px;
+}
+
+.ml-form-field textarea { resize: vertical; }
+.ml-form-actions p {
+    margin-top: .88rem;
+    color: var(--ml-dim);
+    font-size: .95rem;
+}
+
+.ml-contact-button {
+    min-height: 3.1rem;
+    max-width: 100%;
+    padding: .7rem 1.4rem;
+    border: 1px solid var(--ml-brass);
+    border-radius: 0;
+    background: var(--ml-brass);
+    color: var(--ml-charcoal);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ml-contact-button:hover {
+    border-color: var(--ml-paper);
+    background: var(--ml-paper);
+}
+
+.ml-footer-main, .ml-footer-base {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem 2rem;
+    border-top: 1px solid #53574d;
+    padding-block: 1.5rem;
+}
+
+.ml-footer-main nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem clamp(1rem, 2.5vw, 2.5rem);
+}
+
+.ml-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--ml-dim);
+}
+.ml-footer a:hover { color: var(--ml-paper); text-decoration: underline; }
+.ml-footer .ml-footer-brand {
+    gap: .55rem;
+    color: var(--ml-paper);
+    font: 500 clamp(1.6rem, 2.5vw, 2.6rem)/1 var(--ml-display);
+}
+.ml-footer-brand img { flex: none; }
+.ml-footer-base { padding-block: .5rem .9rem; }
+.ml-footer-base :is(a, small) { color: var(--ml-dim); font-size: .875rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .ml-experience-image img { transition: scale .55s cubic-bezier(.2, .65, .3, 1); }
+    .ml-experience:is(:hover, :focus-within) img { scale: 1.035; }
+}
+
+@media (max-width: 920px) {
+    .ml-experiences-list { grid-template-columns: minmax(0, 1fr); }
+    .ml-experience { grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); }
+    .ml-experience-image { aspect-ratio: 1.55; }
+}
+
+@media (max-width: 760px) {
+    .ml-section-header, .ml-maison-grid, .ml-booking-grid { grid-template-columns: minmax(0, 1fr); }
+    .ml-maison-photo { order: 1; aspect-ratio: 1.1; }
+    .ml-maison-copy { order: 0; }
+    .ml-interlude img { object-position: center; }
+    .ml-booking-grid { gap: 2.8rem; }
+}
+
+@media (max-width: 580px) {
+    .ml-experiences-list { row-gap: 2.8rem; }
+    .ml-experience { grid-template-columns: minmax(0, 1fr); }
+    .ml-experience-image { aspect-ratio: 1.45; }
+    .ml-experience h3 { font-size: 2.25rem; }
+    .ml-contact-form { grid-template-columns: minmax(0, 1fr); }
+    .ml-footer-main { align-items: flex-start; flex-direction: column; gap: .6rem; }
+    .ml-footer-main nav { column-gap: 1.35rem; }
+    .ml-footer-top { margin-top: .25rem; }
+}
+.ml-maison-photo .ml-image-note { display: block; margin-block-start: .6rem; color: var(--sepia); }
+.ml-maison-copy > small { display: block; color: var(--sepia); }
+.ml-interlude-note { margin-block-start: 1rem; font-size: .8125rem; color: var(--paper); }
