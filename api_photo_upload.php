@@ -116,16 +116,19 @@ function photo_api_fields(array $post, string $destination): array
     return portfolio_validate_photo_fields($fields);
 }
 
-function photo_api_save(PDO $database, int $tokenId, string $requestKey, string $destination, array $fields, array $upload): array
+function photo_api_save(PDO $database, int $tokenId, ?string $requestKey, string $destination, array $fields, array $upload): array
 {
-    $digest = hash_file('sha256', $upload['tmp_name']);
-    if ($digest === false) {
-        throw new RuntimeException('No se pudo verificar el archivo recibido.');
+    $fingerprint = null;
+    if ($requestKey !== null) {
+        $digest = hash_file('sha256', $upload['tmp_name']);
+        if ($digest === false) {
+            throw new RuntimeException('No se pudo verificar el archivo recibido.');
+        }
+        $fingerprint = hash('sha256', json_encode(
+            [$destination, $fields, mb_scrub($upload['name'], 'UTF-8'), $digest],
+            JSON_THROW_ON_ERROR
+        ));
     }
-    $fingerprint = hash('sha256', json_encode(
-        [$destination, $fields, mb_scrub($upload['name'], 'UTF-8'), $digest],
-        JSON_THROW_ON_ERROR
-    ));
     $image = null;
     $committing = false;
 
@@ -142,23 +145,25 @@ function photo_api_save(PDO $database, int $tokenId, string $requestKey, string 
             }
         }
 
-        $reserve = $database->prepare(
-            'INSERT INTO photo_api_uploads (token_id, request_key, fingerprint) VALUES (?, ?, ?)
-             ON DUPLICATE KEY UPDATE request_key = request_key'
-        );
-        $reserve->execute([$tokenId, $requestKey, $fingerprint]);
-        $lookup = $database->prepare(
-            'SELECT fingerprint, receipt FROM photo_api_uploads WHERE token_id = ? AND request_key = ? FOR UPDATE'
-        );
-        $lookup->execute([$tokenId, $requestKey]);
-        $record = $lookup->fetch();
-        if (!hash_equals($record['fingerprint'], $fingerprint)) {
-            throw new PhotoApiRequestError(409, 'idempotency_conflict', 'Esta clave ya se usó con otro archivo o con otros datos.');
-        }
-        if ($record['receipt'] !== null) {
-            $photo = json_decode($record['receipt'], true, 512, JSON_THROW_ON_ERROR);
-            $database->rollBack();
-            return ['photo' => $photo, 'replayed' => true];
+        if ($requestKey !== null) {
+            $reserve = $database->prepare(
+                'INSERT INTO photo_api_uploads (token_id, request_key, fingerprint) VALUES (?, ?, ?)
+                 ON DUPLICATE KEY UPDATE request_key = request_key'
+            );
+            $reserve->execute([$tokenId, $requestKey, $fingerprint]);
+            $lookup = $database->prepare(
+                'SELECT fingerprint, receipt FROM photo_api_uploads WHERE token_id = ? AND request_key = ? FOR UPDATE'
+            );
+            $lookup->execute([$tokenId, $requestKey]);
+            $record = $lookup->fetch();
+            if (!hash_equals($record['fingerprint'], $fingerprint)) {
+                throw new PhotoApiRequestError(409, 'idempotency_conflict', 'Esta clave ya se usó con otro archivo o con otros datos.');
+            }
+            if ($record['receipt'] !== null) {
+                $photo = json_decode($record['receipt'], true, 512, JSON_THROW_ON_ERROR);
+                $database->rollBack();
+                return ['photo' => $photo, 'replayed' => true];
+            }
         }
 
         $image = store_photo($upload);
@@ -172,8 +177,10 @@ function photo_api_save(PDO $database, int $tokenId, string $requestKey, string 
             $photo['published'] = (bool) $fields['published'];
             $photo['featured'] = (bool) $fields['featured'];
         }
-        $save = $database->prepare('UPDATE photo_api_uploads SET receipt = ? WHERE token_id = ? AND request_key = ?');
-        $save->execute([json_encode($photo, JSON_THROW_ON_ERROR), $tokenId, $requestKey]);
+        if ($requestKey !== null) {
+            $save = $database->prepare('UPDATE photo_api_uploads SET receipt = ? WHERE token_id = ? AND request_key = ?');
+            $save->execute([json_encode($photo, JSON_THROW_ON_ERROR), $tokenId, $requestKey]);
+        }
 
         $committing = true;
         $database->commit();

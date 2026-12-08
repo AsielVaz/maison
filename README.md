@@ -16,7 +16,7 @@ Casa de fotografía de autor, bodas, retratos, editoriales y narrativa cinematog
 
 Para usar almacenamiento externo, configura una ruta absoluta fuera de la raíz pública o deja `MAISON_STORAGE_DIR` vacía para elegir una ruta privada predeterminada. La carpeta contenedora debe existir y PHP necesita permiso de escritura. Si ya tienes un archivo de fotos o entregas, conserva su ubicación o traslada sus archivos a la ruta que configures.
 
-PHP da prioridad a las variables del proceso, después a `.env`, a `config.local.php` si está presente y finalmente a los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. El Estudio acepta contraseñas de 12 a 72 bytes en `MAISON_STUDIO_PASSWORD`. Las instalaciones anteriores conservan acceso con su hash privado si la variable está vacía. Los campos comentados de token y código en la plantilla sirven de referencia para el entorno del agente que hará la carga.
+PHP da prioridad a las variables del proceso, después a `.env`, a `config.local.php` si está presente y finalmente a los valores predeterminados. Usa una asignación por línea y pon los comentarios `#` en líneas propias. Las comillas simples conservan el texto literal. Las comillas dobles admiten escapes JSON, como `\\` para una barra invertida. El Estudio acepta contraseñas de 12 a 72 bytes en `MAISON_STUDIO_PASSWORD`. Las instalaciones anteriores conservan acceso con su hash privado si la variable está vacía.
 
 ## Fotografías
 
@@ -28,7 +28,7 @@ Puedes guardar borradores, publicarlos y elegir cuál ocupará la portada. Las m
 
 ## API de carga
 
-La URL base de producción es `https://maisonlapin.art/`. `POST https://maisonlapin.art/api/v1/fotos.php` recibe fotografías para el portafolio o para una entrega privada cuando el sitio está publicado en la raíz del dominio. Usa `api-token.php` desde la consola para crear y revocar accesos de escritura. La [guía de la API y el prompt para Codex o Claude](API-MAISON-LAPIN.md) incluyen los campos, ejemplos de carga y recuperación de reintentos.
+La URL base de producción es `https://maisonlapin.art/`. `POST https://maisonlapin.art/api/v1/fotos.php` recibe una fotografía por solicitud para el portafolio o para una entrega privada. Define `MAISON_API_KEY` en `.env` y envía la misma clave en el encabezado `X-API-Key` o en el campo multipart `api_key`. En las entregas privadas también se requiere el código de la galería. El encabezado `Idempotency-Key` es opcional. Consulta los campos, ejemplos y el prompt en la [guía de la API para Codex o Claude](API-MAISON-LAPIN.md).
 
 ## Reservaciones y fichas de obra
 

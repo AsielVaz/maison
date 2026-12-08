@@ -67,6 +67,7 @@ function app_config(): array
             'base_url' => MAISON_DEFAULT_BASE_URL,
             'studio_password' => '',
             'delivery_key' => '',
+            'api_key' => '',
         ];
         $config = $local;
         foreach ($defaults as $key => $default) {

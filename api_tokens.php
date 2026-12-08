@@ -37,6 +37,40 @@ function photo_api_token(PDO $database, string $bearer): ?array
     return ['id' => (int) $token['id'], 'scope' => $token['scope']];
 }
 
+/** Resolve the internal identity after the caller verifies the configured key. */
+function photo_api_key_identity(PDO $database, string $key): ?array
+{
+    if ($key === '') {
+        return null;
+    }
+
+    $digest = hash('sha256', "maison-env-api-key\0" . $key);
+    $query = $database->prepare('SELECT id, revoked_at FROM photo_api_tokens WHERE token_hash = ?');
+    $query->execute([$digest]);
+    $identity = $query->fetch(PDO::FETCH_ASSOC);
+
+    if ($identity === false) {
+        $create = $database->prepare(
+            "INSERT INTO photo_api_tokens (name, token_hash, scope) VALUES ('Clave de API de .env', ?, 'both')"
+        );
+        try {
+            $create->execute([$digest]);
+        } catch (PDOException $error) {
+            // Another request can insert the same identity before this insert.
+            if ((int) ($error->errorInfo[1] ?? 0) !== 1062) {
+                throw $error;
+            }
+        }
+        $query->execute([$digest]);
+        $identity = $query->fetch(PDO::FETCH_ASSOC);
+    }
+
+    if ($identity === false || $identity['revoked_at'] !== null) {
+        return null;
+    }
+    return ['id' => (int) $identity['id'], 'scope' => 'both'];
+}
+
 /** The secret is returned only to the CLI issuing it. The database receives its digest. */
 function photo_api_create_token(PDO $database, string $name, string $scope): array
 {
