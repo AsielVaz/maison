@@ -62,7 +62,7 @@ function app_config(): array
             'db_name' => 'lapin',
             'db_user' => 'root',
             'db_password' => '',
-            'storage_dir' => dirname(__DIR__, 2) . '/data/maison-photos',
+            'storage_dir' => '',
             'contact_email' => 'hola@maisonlapin.art',
             'base_url' => MAISON_DEFAULT_BASE_URL,
             'studio_password' => '',
@@ -130,14 +130,67 @@ function h(?string $value): string
     return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function storage_path_is_within(string $path, string $root): bool
+{
+    $path = rtrim(str_replace('\\', '/', $path), '/');
+    $root = rtrim(str_replace('\\', '/', $root), '/');
+    if (PHP_OS_FAMILY === 'Windows') {
+        $path = strtolower($path);
+        $root = strtolower($root);
+    }
+    return $path === $root || str_starts_with($path, $root . '/');
+}
+
+function storage_public_roots(): array
+{
+    $roots = [__DIR__];
+    $webRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
+    if ($webRoot !== '') {
+        $roots[] = realpath($webRoot) ?: $webRoot;
+    }
+
+    // El instalador por CLI puede ejecutarse sin DOCUMENT_ROOT.
+    $immediateParent = dirname(__DIR__);
+    for ($parent = $immediateParent; dirname($parent) !== $parent; $parent = dirname($parent)) {
+        $name = strtolower(basename($parent));
+        if (in_array($name, ['public_html', 'httpdocs', 'htdocs', 'wwwroot', 'html'], true) ||
+            ($parent === $immediateParent && $name === 'www')) {
+            $roots[] = $parent;
+            break;
+        }
+    }
+    return $roots;
+}
+
+function storage_default_dir(array $publicRoots): string
+{
+    $legacy = dirname(__DIR__, 2) . '/data/maison-photos';
+    if (is_dir($legacy) || (PHP_OS_FAMILY === 'Windows' && is_dir(dirname($legacy)))) {
+        return $legacy;
+    }
+
+    $root = __DIR__;
+    foreach ($publicRoots as $candidate) {
+        if (storage_path_is_within($root, $candidate)) {
+            $root = $candidate;
+        }
+    }
+    return dirname($root) . '/maison-photos';
+}
+
 function storage_dir(): string
 {
-    $configured = str_replace('\\', '/', (string) app_config()['storage_dir']);
-    $configured = rtrim($configured, '/');
+    $publicRoots = storage_public_roots();
+    $configured = (string) app_config()['storage_dir'];
+    if (trim($configured) === '') {
+        $configured = storage_default_dir($publicRoots);
+    }
+    $configured = rtrim(str_replace('\\', '/', $configured), '/');
     $name = basename($configured);
 
-    if (!preg_match('~\A(?:[A-Za-z]:)?/~', $configured) || $name === '' || $name === '.' || $name === '..' || str_contains($configured, "\0")) {
-        throw new RuntimeException('Configura una ruta absoluta para el archivo privado.');
+    $absolute = PHP_OS_FAMILY === 'Windows' ? '~\A(?:[A-Za-z]:)?/~' : '~\A/~';
+    if (!preg_match($absolute, $configured) || $name === '' || $name === '.' || $name === '..' || str_contains($configured, "\0")) {
+        throw new RuntimeException('MAISON_STORAGE_DIR debe ser una ruta absoluta del servidor. Déjala vacía para usar la ruta predeterminada.');
     }
 
     $parent = realpath(dirname($configured));
@@ -145,32 +198,15 @@ function storage_dir(): string
 
     if ($directory === false) {
         if ($parent === false || !is_dir($parent) || is_link($configured)) {
-            throw new RuntimeException('La carpeta que contiene al archivo privado debe existir.');
+            throw new RuntimeException('La carpeta que contiene a MAISON_STORAGE_DIR debe existir y PHP debe poder acceder a ella.');
         }
 
         $directory = $parent . '/' . $name;
     }
 
     $directory = rtrim(str_replace('\\', '/', $directory), '/');
-    $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
-    $publicRoots = [__DIR__];
-
-    if ($documentRoot !== '') {
-        $publicRoots[] = realpath($documentRoot) ?: $documentRoot;
-    }
-
-    if (strcasecmp(basename(dirname(__DIR__)), 'www') === 0) {
-        $publicRoots[] = dirname(__DIR__);
-    }
-
-    $windows = PHP_OS_FAMILY === 'Windows';
-    $path = $windows ? strtolower($directory) : $directory;
-
     foreach ($publicRoots as $publicRoot) {
-        $root = rtrim(str_replace('\\', '/', $publicRoot), '/');
-        $root = $windows ? strtolower($root) : $root;
-
-        if ($path === $root || str_starts_with($path, $root . '/')) {
+        if (storage_path_is_within($directory, $publicRoot)) {
             throw new RuntimeException('El archivo privado debe estar fuera de la carpeta pública.');
         }
     }
