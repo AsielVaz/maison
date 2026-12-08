@@ -280,6 +280,76 @@ function delivery_create_gallery(PDO $database, int $clientId, string $title, st
     return (int) $database->lastInsertId();
 }
 
+function delivery_delete_client(PDO $database, int $clientId): bool
+{
+    return delivery_delete_records($database, $clientId, null);
+}
+
+function delivery_delete_gallery(PDO $database, int $clientId, int $galleryId): bool
+{
+    return delivery_delete_records($database, $clientId, $galleryId);
+}
+
+/** Remove the database records before cleaning their files, so a rollback never loses an original. */
+function delivery_delete_records(PDO $database, int $clientId, ?int $galleryId): bool
+{
+    if (!$database->beginTransaction()) {
+        throw new RuntimeException('No se pudo iniciar la eliminación.');
+    }
+
+    $filenames = [];
+    try {
+        // Foreign key checks serialize additions to a locked client or gallery.
+        $client = $database->prepare('SELECT id FROM delivery_clients WHERE id = ? FOR UPDATE');
+        $client->execute([$clientId]);
+        if ($client->fetchColumn() === false) {
+            throw new InvalidArgumentException('Ese cliente ya no está registrado.');
+        }
+
+        $scope = $galleryId === null ? 'client_id = ?' : 'client_id = ? AND id = ?';
+        $parameters = $galleryId === null ? [$clientId] : [$clientId, $galleryId];
+        $galleries = $database->prepare("SELECT id FROM delivery_galleries WHERE $scope ORDER BY id FOR UPDATE");
+        $galleries->execute($parameters);
+        $galleryIds = $galleries->fetchAll(PDO::FETCH_COLUMN);
+        if ($galleryId !== null && $galleryIds === []) {
+            throw new InvalidArgumentException('Esa galería ya no pertenece al cliente.');
+        }
+
+        $photos = $database->prepare('SELECT filename FROM delivery_photos WHERE gallery_id = ? FOR UPDATE');
+        $removePhotos = $database->prepare('DELETE FROM delivery_photos WHERE gallery_id = ?');
+        $removeVideos = $database->prepare('DELETE FROM delivery_videos WHERE gallery_id = ?');
+        foreach ($galleryIds as $id) {
+            $photos->execute([$id]);
+            array_push($filenames, ...$photos->fetchAll(PDO::FETCH_COLUMN));
+            $removePhotos->execute([$id]);
+            $removeVideos->execute([$id]);
+        }
+
+        $database->prepare("DELETE FROM delivery_galleries WHERE $scope")->execute($parameters);
+        if ($galleryId === null) {
+            $database->prepare('DELETE FROM delivery_clients WHERE id = ?')->execute([$clientId]);
+        }
+        if (!$database->commit()) {
+            throw new RuntimeException('No se pudo completar la eliminación.');
+        }
+    } catch (Throwable $error) {
+        if ($database->inTransaction()) {
+            $database->rollBack();
+        }
+        throw $error;
+    }
+
+    $cleaned = true;
+    foreach ($filenames as $filename) {
+        if (!discard_photo($filename)) {
+            $storageId = preg_match('/\A[a-f0-9]{32}\z/', $filename) ? $filename : 'inválido';
+            error_log('Maison Lapin: quedó pendiente la limpieza del archivo privado ' . $storageId . '.');
+            $cleaned = false;
+        }
+    }
+    return $cleaned;
+}
+
 function delivery_rotate_code(PDO $database, int $id): void
 {
     $gallery = delivery_gallery($database, $id);

@@ -80,6 +80,10 @@ unset($_SESSION['clients_flash']);
 $clientId = clients_int($_GET, 'cliente');
 $galleryId = clients_int($_GET, 'galeria');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$action = $method === 'POST' ? clients_text($_POST, 'action') : '';
+$validCsrf = $method === 'POST' && hash_equals($token, clients_text($_POST, 'csrf'));
+$removingRecord = in_array($action, ['delete_client', 'delete_gallery'], true);
+$showRemoveForm = ($_GET['eliminar'] ?? null) === '1' || $removingRecord;
 $batchLimit = max(1, min(12, (int) ini_get('max_file_uploads')));
 $input = [];
 $videoTitle = $driveUrl = '';
@@ -106,17 +110,16 @@ try {
         if ($_POST === [] && $postLimit > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $postLimit) {
             http_response_code(413);
             $errors[] = 'La subida supera el límite del servidor. Envía menos fotos por lote.';
-        } elseif (!hash_equals($token, clients_text($_POST, 'csrf'))) {
+        } elseif (!$validCsrf) {
             http_response_code(403);
             $message = 'El formulario caducó. Vuelve a abrir la página e inténtalo de nuevo.';
-            if ($gallery !== null && clients_text($_POST, 'action') === 'delete_photo') {
+            if ($gallery !== null && $action === 'delete_photo') {
                 $photoErrors[] = $message;
             } else {
                 $errors[] = $message;
             }
         } else {
             try {
-                $action = clients_text($_POST, 'action');
                 switch ($action) {
                     case 'create_client':
                         $input = array_map(static fn(string $key): string => clients_text($_POST, $key), ['name', 'email', 'phone', 'notes']);
@@ -142,6 +145,31 @@ try {
                         $created = delivery_create_gallery($database, clients_int($_POST, 'client_id'), $title, $description);
                         $_SESSION['clients_flash'] = ['success' => 'Galería creada con un código de acceso.'];
                         clients_redirect('clientes.php?galeria=' . $created);
+
+                    case 'delete_client':
+                    case 'delete_gallery':
+                        if ($action === 'delete_client') {
+                            if ($client === null || isset($_GET['galeria']) || $clientId !== clients_int($_POST, 'client_id')) {
+                                throw new InvalidArgumentException('Vuelve a abrir el cliente antes de eliminarlo.');
+                            }
+                            $cleaned = delivery_delete_client($database, $clientId);
+                            $notice = ['success' => 'Se eliminó el cliente.'];
+                            $destination = 'clientes.php';
+                        } else {
+                            $ownerId = (int) ($gallery['client_id'] ?? 0);
+                            if ($gallery === null || isset($_GET['cliente']) || $galleryId !== clients_int($_POST, 'gallery_id')
+                                || $ownerId !== clients_int($_POST, 'client_id')) {
+                                throw new InvalidArgumentException('Vuelve a abrir la galería antes de eliminarla.');
+                            }
+                            $cleaned = delivery_delete_gallery($database, $ownerId, $galleryId);
+                            $notice = ['success' => 'Se eliminó la galería.'];
+                            $destination = 'clientes.php?cliente=' . $ownerId;
+                        }
+                        if (!$cleaned) {
+                            $notice['errors'] = ['Quedaron archivos pendientes de limpieza en el almacenamiento privado.'];
+                        }
+                        $_SESSION['clients_flash'] = $notice;
+                        clients_redirect($destination);
 
                     case 'lookup':
                         $result = delivery_find_code($database, clients_text($_POST, 'code'));
@@ -260,7 +288,9 @@ try {
         $videos = delivery_videos($database, $galleryId);
     } elseif ($client !== null) {
         $query = $database->prepare(
-            'SELECT id, title, active, (SELECT COUNT(*) FROM delivery_photos p WHERE p.gallery_id = g.id) AS photo_count
+            'SELECT id, title, active,
+                (SELECT COUNT(*) FROM delivery_photos p WHERE p.gallery_id = g.id) AS photo_count,
+                (SELECT COUNT(*) FROM delivery_videos v WHERE v.gallery_id = g.id) AS video_count
              FROM delivery_galleries g WHERE client_id = ? ORDER BY id DESC'
         );
         $query->execute([$clientId]);
@@ -275,10 +305,11 @@ try {
     error_log('Maison Lapin delivery administration: ' . $exception::class . ' ' . $exception->getCode());
     http_response_code(503);
     $ready = false;
-    $isUpload = $method === 'POST' && clients_text($_POST, 'action') === 'upload' && hash_equals($token, clients_text($_POST, 'csrf'));
-    $errors[] = $isUpload
-        ? "No se pudo acceder a la galería para guardar las fotografías.\n" . studio_error_details($exception)
-        : 'Las entregas no están disponibles. Verifica que MySQL esté en ejecución y que se haya preparado el Estudio.';
+    $errors[] = match (true) {
+        $validCsrf && $action === 'upload' => "No se pudo acceder a la galería para guardar las fotografías.\n" . studio_error_details($exception),
+        $validCsrf && $removingRecord => "No se pudo completar la eliminación.\n" . studio_error_details($exception),
+        default => 'Las entregas no están disponibles. Verifica que MySQL esté en ejecución y que se haya preparado el Estudio.',
+    };
 }
 
 $photoFlash = $ready && $gallery !== null && ($flash['section'] ?? '') === 'fotografias' ? $flash : [];
@@ -382,6 +413,17 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                         <button class="clients-secondary" type="submit">Generar otro código</button>
                     </form>
                 </details>
+                <details id="eliminar" class="studio-remove clients-record-remove"<?= $showRemoveForm ? ' open' : '' ?>>
+                    <summary>Eliminar galería</summary>
+                    <form method="post" action="clientes.php?galeria=<?= $galleryId ?>">
+                        <p id="remove-gallery-note">Se borrará «<?= h($gallery['title']) ?>» junto con sus fotografías originales (<?= count($photos) ?>) y enlaces a videos (<?= count($videos) ?>). El código de acceso dejará de funcionar.</p>
+                        <input type="hidden" name="csrf" value="<?= h($token) ?>">
+                        <input type="hidden" name="action" value="delete_gallery">
+                        <input type="hidden" name="client_id" value="<?= (int) $gallery['client_id'] ?>">
+                        <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
+                        <button class="studio-remove-submit" type="submit" aria-describedby="remove-gallery-note">Confirmar eliminación</button>
+                    </form>
+                </details>
             </section>
 
             <div class="clients-stack">
@@ -480,18 +522,23 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                     <?php else: ?>
                         <ul class="clients-videos">
                             <?php foreach ($videos as $video): ?>
+                                <?php $videoId = (int) $video['id']; ?>
                                 <li>
                                     <p><?= h($video['title']) ?></p>
                                     <div class="clients-video-actions">
                                         <a href="<?= h(delivery_video_url($video)) ?>" target="_blank" rel="noopener noreferrer"
                                            aria-label="Ver en Drive: <?= h($video['title']) ?> (abre otra pestaña)">Ver en Drive</a>
-                                        <form action="clientes.php?galeria=<?= $galleryId ?>#videos" method="post">
-                                            <input type="hidden" name="csrf" value="<?= h($token) ?>">
-                                            <input type="hidden" name="action" value="remove_video">
-                                            <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
-                                            <input type="hidden" name="video_id" value="<?= (int) $video['id'] ?>">
-                                            <button class="clients-secondary" type="submit" aria-label="Quitar <?= h($video['title']) ?>">Quitar</button>
-                                        </form>
+                                        <details class="studio-remove">
+                                            <summary>Quitar video<span class="visually-hidden"> <?= h($video['title']) ?></span></summary>
+                                            <form action="clientes.php?galeria=<?= $galleryId ?>#videos" method="post">
+                                                <p id="remove-video-note-<?= $videoId ?>">Se quitará el enlace a «<?= h($video['title']) ?>» de esta galería.</p>
+                                                <input type="hidden" name="csrf" value="<?= h($token) ?>">
+                                                <input type="hidden" name="action" value="remove_video">
+                                                <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
+                                                <input type="hidden" name="video_id" value="<?= $videoId ?>">
+                                                <button class="studio-remove-submit" type="submit" aria-describedby="remove-video-note-<?= $videoId ?>">Confirmar eliminación</button>
+                                            </form>
+                                        </details>
                                     </div>
                                 </li>
                             <?php endforeach; ?>
@@ -528,10 +575,12 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                         <ul class="clients-list">
                             <?php foreach ($galleries as $entry): ?>
                                 <li>
-                                    <a href="clientes.php?galeria=<?= (int) $entry['id'] ?>">
+                                    <a class="clients-list-entry" href="clientes.php?galeria=<?= (int) $entry['id'] ?>">
                                         <span><?= h($entry['title']) ?></span>
                                         <small><?= $entry['active'] ? 'Activa' : 'Borrador' ?> · <?= (int) $entry['photo_count'] ?> fotos</small>
                                     </a>
+                                    <a class="clients-list-delete" href="clientes.php?galeria=<?= (int) $entry['id'] ?>&amp;eliminar=1#eliminar"
+                                       aria-label="Eliminar galería <?= h($entry['title']) ?>">Eliminar</a>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
@@ -547,6 +596,22 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                         </dl>
                     </section>
                 <?php endif; ?>
+                <details id="eliminar" class="studio-remove clients-record-remove"<?= $showRemoveForm ? ' open' : '' ?>>
+                    <summary>Eliminar cliente</summary>
+                    <form method="post" action="clientes.php?cliente=<?= $clientId ?>">
+                        <p id="remove-client-note">
+                            Se borrará la ficha de «<?= h($client['name']) ?>».
+                            <?php if ($galleries !== []): ?>
+                                También se eliminarán sus galerías (<?= count($galleries) ?>), fotografías originales (<?= array_sum(array_column($galleries, 'photo_count')) ?>)
+                                y enlaces a videos (<?= array_sum(array_column($galleries, 'video_count')) ?>). Sus códigos de acceso dejarán de funcionar.
+                            <?php endif; ?>
+                        </p>
+                        <input type="hidden" name="csrf" value="<?= h($token) ?>">
+                        <input type="hidden" name="action" value="delete_client">
+                        <input type="hidden" name="client_id" value="<?= $clientId ?>">
+                        <button class="studio-remove-submit" type="submit" aria-describedby="remove-client-note">Confirmar eliminación</button>
+                    </form>
+                </details>
             </div>
         </div>
     <?php elseif ($ready): ?>
@@ -601,10 +666,12 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                         <ul class="clients-list">
                             <?php foreach ($clients as $entry): ?>
                                 <li>
-                                    <a href="clientes.php?cliente=<?= (int) $entry['id'] ?>">
+                                    <a class="clients-list-entry" href="clientes.php?cliente=<?= (int) $entry['id'] ?>">
                                         <span><?= h($entry['name']) ?></span>
                                         <small><?= (int) $entry['gallery_count'] ?> <?= (int) $entry['gallery_count'] === 1 ? 'galería' : 'galerías' ?></small>
                                     </a>
+                                    <a class="clients-list-delete" href="clientes.php?cliente=<?= (int) $entry['id'] ?>&amp;eliminar=1#eliminar"
+                                       aria-label="Eliminar cliente <?= h($entry['name']) ?>">Eliminar</a>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

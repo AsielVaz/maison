@@ -28,8 +28,15 @@
 .clients-form > button { justify-self: start; }
 .clients-optional { font-weight: 400; color: var(--studio-muted); }
 .clients-list, .clients-photos, .clients-videos { list-style: none; margin: 0; padding: 0; }
-.clients-list li { border-bottom: 1px solid var(--studio-line); }
-.clients-list li > a {
+.clients-list li {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    border-bottom: 1px solid var(--studio-line);
+}
+.clients-list-entry {
+    flex: 1;
+    min-inline-size: 0;
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -40,7 +47,20 @@
     text-decoration: none;
     overflow-wrap: anywhere;
 }
-.clients-list li > a:hover > span, .clients-list li > a:focus-visible > span { text-decoration: underline; }
+.clients-list-entry:hover > span, .clients-list-entry:focus-visible > span { text-decoration: underline; }
+.studio .clients-list-delete {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    color: var(--studio-danger);
+    font-size: .875rem;
+    text-underline-offset: .2em;
+}
+.clients-record-remove {
+    border-block-start: 1px solid var(--studio-line);
+    scroll-margin-block-start: 1.25rem;
+}
+.clients-access .clients-record-remove { margin-block-start: .65rem; }
 .clients-list small, .clients-subtle, .clients-empty { color: var(--studio-muted); }
 .clients-list small, .clients-subtle { font-size: .875rem; }
 .clients-subtle { margin: .35rem 0 0; }
@@ -142,6 +162,7 @@
 .clients-video-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; }
 .clients-video-actions a { display: inline-flex; align-items: center; min-block-size: 2.75rem; color: var(--studio-brass); font-size: .875rem; }
 .clients-video-actions a:hover { color: var(--studio-paper); }
+.clients-video-actions details[open] { flex-basis: 100%; }
 
 @media (max-width: 51rem) {
     .clients-gallery-detail { grid-template-columns: minmax(0,1fr); }
