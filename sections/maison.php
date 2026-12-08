@@ -112,7 +112,7 @@ $printMaisonImage = static function (string $asset, string $fallback, string $si
         <div class="ml-maison-copy">
             <h2 id="la-maison-title">La Maison</h2>
             <p class="ml-maison-lead">Mirar despacio cambia lo que vemos.</p>
-            <p>Maison Lapin es un estudio independiente de fotografía de autor. Su mirada se detiene en los gestos que pasan inadvertidos y en cómo la luz transforma un rostro, un material o un lugar.</p>
+            <p>Maison Lapin es un estudio independiente de fotografía de autor en Guadalajara, Jalisco. Su mirada se detiene en los gestos que pasan inadvertidos y en cómo la luz transforma un rostro, un material o un lugar.</p>
             <blockquote>«La luz cambia. La forma de mirar permanece.»</blockquote>
             <small class="ml-image-note">Fotógrafo autodidacta</small>
         </div>

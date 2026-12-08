@@ -43,7 +43,36 @@ $preview = is_string($requestedCategory) && in_array($requestedCategory, $catego
 $activeCategory = $preview['category'];
 $selection = $preview['photos'];
 $collectionCount = count($selection);
-$description = 'Maison Lapin. Fotografía de autor, bodas, retratos y narrativa cinematográfica.';
+$title = 'Fotografía de autor en Guadalajara | Maison Lapin';
+$description = 'Maison Lapin es un estudio de fotografía de autor en Guadalajara, Jalisco. Fotografía de bodas, retratos, editoriales y narrativa cinematográfica.';
+$canonical = portfolio_absolute_url('');
+$organizationId = $canonical . '#maison-lapin';
+$structuredData = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'Organization',
+            '@id' => $organizationId,
+            'name' => 'Maison Lapin',
+            'url' => $canonical,
+            'logo' => portfolio_absolute_url('assets/mark.svg'),
+            'description' => $description,
+            'areaServed' => [
+                '@type' => 'City',
+                'name' => 'Guadalajara',
+                'containedInPlace' => ['@type' => 'AdministrativeArea', 'name' => 'Jalisco'],
+            ],
+        ],
+        [
+            '@type' => 'WebSite',
+            '@id' => $canonical . '#website',
+            'name' => 'Maison Lapin',
+            'url' => $canonical,
+            'inLanguage' => 'es-MX',
+            'publisher' => ['@id' => $organizationId],
+        ],
+    ],
+];
 $navigation = ['#inicio' => 'Inicio', 'galeria.php' => 'Portafolio', '#proyectos' => 'Proyectos', '#experiencias' => 'Experiencias', '#maison' => 'La Maison',
     '#contacto' => 'Contacto', 'entrega.php' => 'Galerías privadas'];
 ?>
@@ -57,13 +86,16 @@ $navigation = ['#inicio' => 'Inicio', 'galeria.php' => 'Portafolio', '#proyectos
     <meta property="og:type" content="website">
     <meta property="og:locale" content="es_MX">
     <meta property="og:site_name" content="Maison Lapin">
-    <meta property="og:title" content="Maison Lapin · Fotografía de autor">
+    <meta property="og:title" content="<?= h($title) ?>">
     <meta property="og:description" content="<?= h($description) ?>">
-    <meta property="og:url" content="<?= h(portfolio_absolute_url('')) ?>">
+    <meta property="og:url" content="<?= h($canonical) ?>">
     <meta property="og:image" content="<?= h(portfolio_absolute_url($cover['web'])) ?>">
+    <meta property="og:image:width" content="<?= (int) $cover['web_width'] ?>">
+    <meta property="og:image:height" content="<?= (int) $cover['web_height'] ?>">
     <meta property="og:image:alt" content="<?= h($cover['alt_text']) ?>">
-    <title>Maison Lapin — Fotografía de autor</title>
-    <link rel="canonical" href="<?= h(portfolio_absolute_url('')) ?>">
+    <title><?= h($title) ?></title>
+    <link rel="canonical" href="<?= h($canonical) ?>">
+    <script type="application/ld+json"><?= json_encode($structuredData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?></script>
     <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
     <link rel="preload" href="assets/cormorant.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="assets/fonts.css">

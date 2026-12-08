@@ -31,7 +31,7 @@ if (!empty($photo['taken_on'])) {
 }
 ?>
 <!doctype html>
-<html lang="es">
+<html lang="es-MX">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,6 +44,7 @@ if (!empty($photo['taken_on'])) {
     <?php if ($photo !== null): ?>
         <link rel="canonical" href="<?= h(portfolio_absolute_url(portfolio_story_url($photo))) ?>">
         <meta property="og:type" content="article">
+        <meta property="og:locale" content="es_MX">
         <meta property="og:site_name" content="Maison Lapin">
         <meta property="og:title" content="<?= h($fullTitle) ?>">
         <meta property="og:description" content="<?= h($summary) ?>">

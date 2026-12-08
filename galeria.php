@@ -17,8 +17,11 @@ $category = $catalog['category'];
 $paginationPath = 'galeria.php';
 $paginationQuery = $category === '' ? [] : ['categoria' => $category];
 $available = $catalog['available'];
-$description = 'Galería completa de Maison Lapin. Fotografía de autor, bodas, retratos y narrativa cinematográfica.';
-$title = ($page === 1 ? 'Galería completa' : 'Galería completa, página ' . $page) . ' | Maison Lapin';
+$description = 'Explora el portafolio de Maison Lapin, estudio de fotografía de autor en Guadalajara, Jalisco. Bodas, retratos, editoriales y narrativa cinematográfica.';
+$title = ($category === '' ? 'Galería de fotografía' : $category)
+    . ($page === 1 ? '' : ', página ' . $page) . ' | Maison Lapin';
+$canonical = portfolio_absolute_url(pagination_url($paginationPath, $page, $paginationQuery));
+$cover = $selection[0] ?? null;
 if (!$available) {
     http_response_code(503);
 }
@@ -44,7 +47,19 @@ if ($collectionCount === 1 && $catalog['total'] === 1) {
         <meta name="robots" content="noindex, follow">
     <?php endif; ?>
     <title><?= h($title) ?></title>
-    <link rel="canonical" href="<?= h(portfolio_absolute_url(pagination_url($paginationPath, $page, $paginationQuery))) ?>">
+    <link rel="canonical" href="<?= h($canonical) ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_MX">
+    <meta property="og:site_name" content="Maison Lapin">
+    <meta property="og:title" content="<?= h($title) ?>">
+    <meta property="og:description" content="<?= h($description) ?>">
+    <meta property="og:url" content="<?= h($canonical) ?>">
+    <?php if ($cover !== null): ?>
+        <meta property="og:image" content="<?= h(portfolio_absolute_url($cover['web'])) ?>">
+        <meta property="og:image:width" content="<?= (int) $cover['web_width'] ?>">
+        <meta property="og:image:height" content="<?= (int) $cover['web_height'] ?>">
+        <meta property="og:image:alt" content="<?= h($cover['alt_text']) ?>">
+    <?php endif; ?>
     <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
     <link rel="preload" href="assets/cormorant.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="assets/fonts.css">

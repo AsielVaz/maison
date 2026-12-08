@@ -1,0 +1,3 @@
+User-agent: *
+Disallow:
+Sitemap: https://maisonlapin.art/sitemap.php
