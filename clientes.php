@@ -92,8 +92,7 @@ $clients = $galleries = $photos = $videos = [];
 $errors = [];
 $photoErrors = [];
 $videoError = '';
-$accessError = '';
-$code = '';
+$code = null;
 $ready = true;
 
 try {
@@ -255,9 +254,6 @@ try {
                         if ($gallery === null || $galleryId !== clients_int($_POST, 'gallery_id')) {
                             throw new InvalidArgumentException('Vuelve a abrir la galería antes de cambiar su acceso.');
                         }
-                        if ($action !== 'deactivate') {
-                            delivery_gallery_code($gallery);
-                        }
                         if ($action === 'rotate') {
                             delivery_rotate_code($database, $galleryId);
                             $notice = 'Se generó un código nuevo. Comparte el nuevo código con tu cliente.';
@@ -304,12 +300,7 @@ try {
     if ($gallery !== null) {
         $photos = delivery_photos($database, $galleryId);
         $videos = delivery_videos($database, $galleryId);
-        try {
-            $code = delivery_gallery_code($gallery);
-        } catch (Throwable $exception) {
-            error_log('Maison Lapin delivery code display: ' . $exception::class . ' ' . $exception->getCode());
-            $accessError = "No se pudo mostrar el código de acceso.\n" . studio_error_details($exception);
-        }
+        $code = delivery_gallery_code($gallery);
     } elseif ($client !== null) {
         $query = $database->prepare(
             'SELECT id, title, active,
@@ -411,8 +402,8 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                         <?= $gallery['active'] ? 'Activo' : 'Borrador' ?>
                     </span>
                 </div>
-                <?php if ($accessError !== ''): ?>
-                    <p class="studio-notice studio-error studio-diagnostic" role="alert"><?= h($accessError) ?></p>
+                <?php if ($code === null): ?>
+                    <p class="studio-notice" role="status">El código de esta galería se guardó con el formato anterior. Puedes generar uno nuevo para verlo y compartirlo.</p>
                 <?php else: ?>
                     <p>Comparte el código con tu cliente. Podrá utilizarlo en <a href="entrega.php">Entregas de clientes</a>.</p>
                     <div class="clients-code-row">
@@ -421,26 +412,22 @@ $pageTitle = $gallery['title'] ?? $client['name'] ?? 'Clientes y entregas';
                     </div>
                     <p class="clients-subtle" role="status" data-copy-status></p>
                 <?php endif; ?>
-                <?php if ($accessError === '' || $gallery['active']): ?>
+                <form method="post" action="clientes.php?galeria=<?= $galleryId ?>#acceso">
+                    <input type="hidden" name="csrf" value="<?= h($token) ?>">
+                    <input type="hidden" name="action" value="<?= $gallery['active'] ? 'deactivate' : 'activate' ?>">
+                    <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
+                    <button class="studio-button" type="submit"><?= $gallery['active'] ? 'Desactivar acceso' : 'Activar acceso' ?></button>
+                </form>
+                <details class="clients-rotate">
+                    <summary>Cambiar código</summary>
+                    <p>El código actual dejará de funcionar y se cerrarán los accesos abiertos a esta galería.</p>
                     <form method="post" action="clientes.php?galeria=<?= $galleryId ?>#acceso">
                         <input type="hidden" name="csrf" value="<?= h($token) ?>">
-                        <input type="hidden" name="action" value="<?= $gallery['active'] ? 'deactivate' : 'activate' ?>">
+                        <input type="hidden" name="action" value="rotate">
                         <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
-                        <button class="studio-button" type="submit"><?= $gallery['active'] ? 'Desactivar acceso' : 'Activar acceso' ?></button>
+                        <button class="clients-secondary" type="submit">Generar otro código</button>
                     </form>
-                <?php endif; ?>
-                <?php if ($accessError === ''): ?>
-                    <details class="clients-rotate">
-                        <summary>Cambiar código</summary>
-                        <p>El código actual dejará de funcionar y se cerrarán los accesos abiertos a esta galería.</p>
-                        <form method="post" action="clientes.php?galeria=<?= $galleryId ?>#acceso">
-                            <input type="hidden" name="csrf" value="<?= h($token) ?>">
-                            <input type="hidden" name="action" value="rotate">
-                            <input type="hidden" name="gallery_id" value="<?= $galleryId ?>">
-                            <button class="clients-secondary" type="submit">Generar otro código</button>
-                        </form>
-                    </details>
-                <?php endif; ?>
+                </details>
                 <details id="eliminar" class="studio-remove clients-record-remove"<?= $showRemoveForm ? ' open' : '' ?>>
                     <summary>Eliminar galería</summary>
                     <form method="post" action="clientes.php?galeria=<?= $galleryId ?>">

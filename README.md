@@ -46,7 +46,7 @@ Comparte la dirección del [acceso a galerías privadas](http://localhost/maison
 
 En la ficha de una entrega, usa **Videos** para vincular un archivo de Google Drive con su título. La galería ofrece un reproductor en la misma página y un acceso directo a Drive. El cliente necesita permiso de visualización en Drive y puede tener que iniciar sesión si compartiste el archivo con su cuenta. Los videos se mantienen en Drive. El ZIP contiene los archivos originales de las fotografías.
 
-PHP requiere Sodium para cifrar los códigos. Puedes definir `MAISON_DELIVERY_KEY` con una clave de 32 bytes codificada en Base64. Con el campo vacío, una instalación nueva genera `delivery.key` en el directorio privado al usar las entregas por primera vez. Al trasladar galerías existentes, usa su clave original en `.env` o conserva el mismo `delivery.key` junto con el archivo privado. Los originales se sirven mediante `entrega-archivo.php` tras comprobar el acceso a la galería.
+Los códigos nuevos se guardan directamente en MySQL, dentro del esquema existente. Los códigos del formato anterior se pueden seguir usando mientras esté disponible su clave original en `MAISON_DELIVERY_KEY` o `delivery.key`. En el Estudio puedes generar un código nuevo para verlo y compartirlo. Los originales se sirven mediante `entrega-archivo.php` tras comprobar el acceso a la galería.
 
 ## Reconstrucción local
 

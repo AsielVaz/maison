@@ -9,7 +9,7 @@ require_once __DIR__ . '/pagination.php';
 const DELIVERY_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const DELIVERY_SESSION = 'MaisonDelivery';
 const DELIVERY_ACCESS_SECONDS = 8 * 60 * 60;
-const DELIVERY_SECRET_BYTES = 32;
+const DELIVERY_LEGACY_KEY_BYTES = 32;
 
 function delivery_install_schema(PDO $database): void
 {
@@ -83,98 +83,25 @@ function delivery_install_schema(PDO $database): void
         SQL);
 }
 
-function delivery_read_key_file(string $path): ?string
+function delivery_legacy_lookup_key(PDO $database): ?string
 {
-    if (is_link($path) || (file_exists($path) && !is_file($path))) {
-        throw new RuntimeException('Revisa el archivo privado de la clave de entregas.');
-    }
-    if (!is_file($path)) {
-        return null;
-    }
-    $loaded = @file_get_contents($path, false, null, 0, DELIVERY_SECRET_BYTES + 1);
-    if (!is_string($loaded) || strlen($loaded) !== DELIVERY_SECRET_BYTES) {
-        throw new RuntimeException('La clave privada de entregas no se pudo leer o tiene un tamaño incorrecto.');
-    }
-    return $loaded;
-}
-
-function delivery_initialize_key(string $directory): string
-{
-    if (!is_dir($directory) && !@mkdir($directory, 0700) && !is_dir($directory)) {
-        throw new RuntimeException('No se pudo crear el directorio privado de las entregas.');
-    }
-    $directory = storage_dir();
-    $lockPath = $directory . '/delivery-key.lock';
-    $lock = is_link($lockPath) ? false : @fopen($lockPath, 'cb');
-    if ($lock === false) {
-        throw new RuntimeException('No se pudo reservar la clave de las entregas.');
-    }
-
-    try {
-        if (!flock($lock, LOCK_EX)) {
-            throw new RuntimeException('No se pudo bloquear la clave de las entregas.');
-        }
-        $keyPath = $directory . '/delivery.key';
-        clearstatcache(true, $keyPath);
-        $existing = delivery_read_key_file($keyPath);
-        if ($existing !== null) {
-            return $existing;
-        }
-        if (db()->query('SELECT 1 FROM delivery_galleries LIMIT 1')->fetchColumn() !== false) {
-            throw new RuntimeException('Falta la clave privada de entregas. Recupérala desde el respaldo.');
-        }
-
-        $temporary = @tempnam($directory, 'delivery-key-');
-        if ($temporary === false) {
-            throw new RuntimeException('No se pudo preparar la clave de las entregas.');
+    $configured = (string) app_config()['delivery_key'];
+    if ($configured !== '') {
+        $key = base64_decode($configured, true);
+    } else {
+        if ($database->query('SELECT 1 FROM delivery_galleries WHERE CHAR_LENGTH(code_cipher) > 10 LIMIT 1')->fetchColumn() === false) {
+            return null;
         }
         try {
-            $key = random_bytes(DELIVERY_SECRET_BYTES);
-            if (!storage_path_is_within($temporary, $directory) || !@chmod($temporary, 0600) ||
-                @file_put_contents($temporary, $key) !== DELIVERY_SECRET_BYTES || !@rename($temporary, $keyPath)) {
-                throw new RuntimeException('No se pudo guardar la clave de las entregas.');
-            }
-            return $key;
-        } finally {
-            if (is_file($temporary)) {
-                @unlink($temporary);
-            }
+            $path = storage_dir() . '/delivery.key';
+        } catch (RuntimeException) {
+            return null;
         }
-    } finally {
-        fclose($lock);
-    }
-}
-
-function delivery_secret(): string
-{
-    static $secret;
-    if ($secret !== null) {
-        return $secret;
-    }
-    if (!extension_loaded('sodium')) {
-        throw new RuntimeException('Activa la extensión Sodium de PHP para usar las entregas privadas.');
+        $key = is_file($path) && !is_link($path) ? @file_get_contents($path, false, null, 0, DELIVERY_LEGACY_KEY_BYTES + 1) : false;
     }
 
-    $directory = storage_dir();
-    $stored = delivery_read_key_file($directory . '/delivery.key');
-    $configured = app_config()['delivery_key'] ?? '';
-    if ($configured === '') {
-        return $secret = $stored ?? delivery_initialize_key($directory);
-    }
-
-    $decoded = is_string($configured) ? base64_decode($configured, true) : false;
-    if (!is_string($decoded) || strlen($decoded) !== DELIVERY_SECRET_BYTES) {
-        throw new RuntimeException('MAISON_DELIVERY_KEY debe contener 32 bytes codificados en Base64.');
-    }
-    if ($stored !== null && !hash_equals($stored, $decoded)) {
-        throw new RuntimeException('MAISON_DELIVERY_KEY no coincide con la clave privada de entregas.');
-    }
-    return $secret = $decoded;
-}
-
-function delivery_key_for(string $purpose): string
-{
-    return hash_hmac('sha256', 'maison-delivery:' . $purpose, delivery_secret(), true);
+    return is_string($key) && strlen($key) === DELIVERY_LEGACY_KEY_BYTES
+        ? hash_hmac('sha256', 'maison-delivery:lookup', $key, true) : null;
 }
 
 function delivery_normalize_code(mixed $input): ?string
@@ -185,35 +112,24 @@ function delivery_normalize_code(mixed $input): ?string
 
 function delivery_code_digest(string $code): string
 {
-    return hash_hmac('sha256', $code, delivery_key_for('lookup'));
+    return hash('sha256', $code);
 }
 
-function delivery_new_code(): array
+function delivery_new_code(): string
 {
-    $key = delivery_key_for('encryption');
     $code = '';
     for ($position = 0; $position < 10; $position++) {
         $code .= DELIVERY_ALPHABET[random_int(0, strlen(DELIVERY_ALPHABET) - 1)];
     }
-    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-    $cipher = sodium_crypto_secretbox($code, $nonce, $key);
-    return [delivery_code_digest($code), base64_encode($nonce . $cipher)];
+    return $code;
 }
 
-function delivery_gallery_code(array $gallery): string
+function delivery_gallery_code(array $gallery): ?string
 {
-    $key = delivery_key_for('encryption');
-    $sealed = base64_decode((string) ($gallery['code_cipher'] ?? ''), true);
-    $offset = SODIUM_CRYPTO_SECRETBOX_NONCEBYTES;
-    if ($sealed === false || strlen($sealed) !== $offset + SODIUM_CRYPTO_SECRETBOX_MACBYTES + 10) {
-        throw new RuntimeException('El código cifrado de esta galería tiene un formato inválido.');
-    }
-    $code = sodium_crypto_secretbox_open(substr($sealed, $offset), substr($sealed, 0, $offset), $key);
-    if ($code === false || delivery_normalize_code($code) !== $code ||
-        !hash_equals($gallery['code_digest'], delivery_code_digest($code))) {
-        throw new RuntimeException('No se pudo descifrar el código de la galería. Revisa que MAISON_DELIVERY_KEY o delivery.key corresponda a la clave original.');
-    }
-    return $code;
+    // The existing column stores plaintext for new codes and encrypted values for old ones.
+    $code = (string) ($gallery['code_cipher'] ?? '');
+    return delivery_normalize_code($code) === $code && hash_equals($gallery['code_digest'], delivery_code_digest($code))
+        ? $code : null;
 }
 
 function delivery_gallery(PDO $database, int $id): ?array
@@ -226,32 +142,39 @@ function delivery_gallery(PDO $database, int $id): ?array
     return $statement->fetch() ?: null;
 }
 
-function delivery_find_code(PDO $database, mixed $input): ?array
+function delivery_find_code(PDO $database, mixed $input, bool $forUpdate = false): ?array
 {
     $code = delivery_normalize_code($input);
     if ($code === null) {
         return null;
     }
-    $statement = $database->prepare('SELECT id FROM delivery_galleries WHERE code_digest = ?');
+    $statement = $database->prepare('SELECT * FROM delivery_galleries WHERE code_digest = ?' . ($forUpdate ? ' FOR UPDATE' : ''));
     $statement->execute([delivery_code_digest($code)]);
-    $id = $statement->fetchColumn();
-    if ($id === false) {
+    $gallery = $statement->fetch();
+    if ($gallery !== false && delivery_gallery_code($gallery) === $code) {
+        return $gallery;
+    }
+
+    $legacyKey = delivery_legacy_lookup_key($database);
+    if ($legacyKey === null) {
         return null;
     }
-    $gallery = delivery_gallery($database, (int) $id);
-    return $gallery && hash_equals($gallery['code_digest'], delivery_code_digest($code)) ? $gallery : null;
+    $statement->execute([hash_hmac('sha256', $code, $legacyKey)]);
+    $legacy = $statement->fetch();
+    return $legacy !== false && strlen($legacy['code_cipher']) > 10 ? $legacy : null;
 }
 
 /** Retry only a unique-code collision, never a failed client or gallery lookup. */
-function delivery_assign_code(PDOStatement $statement, array $values, ?string $previousDigest = null): void
+function delivery_assign_code(PDO $database, PDOStatement $statement, array $values, ?string $previousDigest = null): void
 {
     for ($attempt = 0; $attempt < 5; $attempt++) {
-        $assignment = delivery_new_code();
-        if ($assignment[0] === $previousDigest) {
+        $code = delivery_new_code();
+        $digest = delivery_code_digest($code);
+        if ($digest === $previousDigest || delivery_find_code($database, $code) !== null) {
             continue;
         }
         try {
-            $statement->execute([...$assignment, ...$values]);
+            $statement->execute([$digest, $code, ...$values]);
             return;
         } catch (PDOException $exception) {
             if ((int) ($exception->errorInfo[1] ?? 0) !== 1062) {
@@ -276,7 +199,7 @@ function delivery_create_gallery(PDO $database, int $clientId, string $title, st
     $statement = $database->prepare(
         'INSERT INTO delivery_galleries (code_digest, code_cipher, client_id, title, description) VALUES (?, ?, ?, ?, ?)'
     );
-    delivery_assign_code($statement, [$clientId, $title, $description]);
+    delivery_assign_code($database, $statement, [$clientId, $title, $description]);
     return (int) $database->lastInsertId();
 }
 
@@ -359,7 +282,7 @@ function delivery_rotate_code(PDO $database, int $id): void
     $statement = $database->prepare(
         'UPDATE delivery_galleries SET code_digest = ?, code_cipher = ?, access_version = access_version + 1 WHERE id = ?'
     );
-    delivery_assign_code($statement, [$id], $gallery['code_digest']);
+    delivery_assign_code($database, $statement, [$id], $gallery['code_digest']);
 }
 
 function delivery_set_active(PDO $database, int $id, bool $active): void
@@ -566,7 +489,7 @@ function delivery_active_gallery(PDO $database): ?array
 /** Use the actual peer IP instead of a client-supplied forwarding header. */
 function delivery_rate_limited(PDO $database): bool
 {
-    $origin = hash_hmac('sha256', $_SERVER['REMOTE_ADDR'] ?? 'local', delivery_key_for('attempts'));
+    $origin = hash('sha256', 'maison-delivery:attempts:' . ($_SERVER['REMOTE_ADDR'] ?? 'local'));
     $bucket = intdiv(time(), 600);
     $statement = $database->prepare(
         'INSERT INTO delivery_attempts (origin, bucket, attempts) VALUES (?, ?, 1)

@@ -96,7 +96,7 @@ function photo_api_fields(array $post, string $destination): array
         if ($code === null) {
             throw new InvalidArgumentException('Proporciona un código de galería válido de 10 caracteres.');
         }
-        return ['gallery_digest' => delivery_code_digest($code)];
+        return ['gallery_code' => $code];
     }
 
     $fields = [];
@@ -118,16 +118,9 @@ function photo_api_fields(array $post, string $destination): array
 
 function photo_api_save(PDO $database, int $tokenId, ?string $requestKey, string $destination, array $fields, array $upload): array
 {
-    $fingerprint = null;
-    if ($requestKey !== null) {
-        $digest = hash_file('sha256', $upload['tmp_name']);
-        if ($digest === false) {
-            throw new RuntimeException('No se pudo verificar el archivo recibido.');
-        }
-        $fingerprint = hash('sha256', json_encode(
-            [$destination, $fields, mb_scrub($upload['name'], 'UTF-8'), $digest],
-            JSON_THROW_ON_ERROR
-        ));
+    $digest = $requestKey === null ? null : hash_file('sha256', $upload['tmp_name']);
+    if ($digest === false) {
+        throw new RuntimeException('No se pudo verificar el archivo recibido.');
     }
     $image = null;
     $committing = false;
@@ -137,15 +130,20 @@ function photo_api_save(PDO $database, int $tokenId, ?string $requestKey, string
         $galleryId = null;
         if ($destination === 'private') {
             // Keep the destination bound to the submitted code until the receipt commits.
-            $gallery = $database->prepare('SELECT id FROM delivery_galleries WHERE code_digest = ? FOR UPDATE');
-            $gallery->execute([$fields['gallery_digest']]);
-            $galleryId = $gallery->fetchColumn();
-            if ($galleryId === false) {
+            $gallery = delivery_find_code($database, $fields['gallery_code'], true);
+            if ($gallery === null) {
                 throw new PhotoApiRequestError(404, 'gallery_not_found', 'La galería no está disponible con ese código.');
             }
+            $galleryId = (int) $gallery['id'];
+            // Legacy receipts use the stored digest, never the access code.
+            $fields = ['gallery_digest' => $gallery['code_digest']];
         }
 
         if ($requestKey !== null) {
+            $fingerprint = hash('sha256', json_encode(
+                [$destination, $fields, mb_scrub($upload['name'], 'UTF-8'), $digest],
+                JSON_THROW_ON_ERROR
+            ));
             $reserve = $database->prepare(
                 'INSERT INTO photo_api_uploads (token_id, request_key, fingerprint) VALUES (?, ?, ?)
                  ON DUPLICATE KEY UPDATE request_key = request_key'
@@ -168,7 +166,7 @@ function photo_api_save(PDO $database, int $tokenId, ?string $requestKey, string
 
         $image = store_photo($upload);
         $id = $galleryId !== null
-            ? delivery_write_photo($database, (int) $galleryId, $image)
+            ? delivery_write_photo($database, $galleryId, $image)
             : portfolio_write_photo($database, 0, $fields, $image);
         $photo = ['id' => $id, 'destination' => $destination] + array_intersect_key($image, array_flip([
             'original_name', 'original_bytes', 'width', 'height',
